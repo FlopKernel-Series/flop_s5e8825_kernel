@@ -21,14 +21,16 @@
 #include <linux/unistd.h>
 #include <linux/compat.h>
 #include <linux/uaccess.h>
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+#endif // #ifdef CONFIG_KSU_SUSFS
 
 #include <asm/unaligned.h>
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
-#include <linux/susfs_def.h>
 extern int susfs_get_data_path(struct path *path);
 extern bool susfs_is_inode_sus_path(struct inode *inode);
-#endif
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 /*
  * Note the "unsafe_put_user() semantics: we goto a
  * label for errors.
