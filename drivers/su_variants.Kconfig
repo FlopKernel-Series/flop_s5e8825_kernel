@@ -20,19 +20,20 @@ config KSU_SUKI
 	  Enable SukiSU Ultra with SUSFS support.
 	  This is a KernelSU fork with additional features.
 
-config KSU_XXKSU
-	bool "XXKSU"
+config KSU_FINASU
+	bool "FinaSU"
 	select OVERLAY_FS
+	select EXT4_FS
 	help
-	  Enable XXKSU.
-	  Backslashxx's KernelSU fork with additional features.
+	  Enable FinaSU.
+	  LyraVoid's KernelSU fork with SUSFS inline hook support.
 
 endchoice
 
 choice
 	prompt "Hook method"
 	optional
-	depends on KSU_NEXT || KSU_SUKI || KSU_XXKSU
+	depends on KSU_NEXT || KSU_SUKI
 	help
 	  Select which hook method to use.
 
@@ -88,6 +89,6 @@ if KSU_SUKI
 source "drivers/sukisu/kernel/Kconfig"
 endif
 
-if KSU_XXKSU
-source "drivers/xxksu/kernel/Kconfig"
+if KSU_FINASU
+source "drivers/finasu/kernel/Kconfig"
 endif

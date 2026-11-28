@@ -119,6 +119,7 @@ DROIDSPACES=1
 # Other variables
 DO_KSU=0
 DO_SUKI=0
+DO_FINASU=0
 DO_CLEAN=0
 DO_MENUCONFIG=0
 IS_RELEASE=0
@@ -142,6 +143,10 @@ for arg in "$@"; do
     if [[ "$arg" == *s* ]]; then
         log_info "BakaSU argument passed, a BakaSU build will be made"
         DO_SUKI=1
+    fi
+    if [[ "$arg" == *f* ]]; then
+        log_info "FinaSU argument passed, a FinaSU build will be made"
+        DO_FINASU=1
     fi
     if [[ "$arg" == *c* ]]; then
         log_info "clean argument passed, output directory will be wiped"
@@ -191,6 +196,7 @@ done
 KSU_COUNT=0
 [ "$DO_KSU" == "1" ] && KSU_COUNT=$((KSU_COUNT + 1))
 [ "$DO_SUKI" == "1" ] && KSU_COUNT=$((KSU_COUNT + 1))
+[ "$DO_FINASU" == "1" ] && KSU_COUNT=$((KSU_COUNT + 1))
 
 if [ "$KSU_COUNT" -gt 1 ]; then
     log_err "Multiple KSU variants are mutually exclusive. Please select only one."
@@ -212,6 +218,9 @@ if [ "$DO_KSU" == "1" ]; then
 elif [ "$DO_SUKI" == "1" ]; then
     FK_TYPE="BakaSU-SUSFS"
     FK_TYPE_SHORT="BK"
+elif [ "$DO_FINASU" == "1" ]; then
+    FK_TYPE="FinaSU-SUSFS"
+    FK_TYPE_SHORT="FS"
 else
     FK_TYPE="Vanilla"
     FK_TYPE_SHORT="V"
