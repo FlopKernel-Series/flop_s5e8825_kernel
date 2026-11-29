@@ -209,7 +209,6 @@ static long ksu_handle_execve_sucompat_common_internal(const char __user **filen
     char path[sizeof(su_path) + 1];
     long ret, orig_regs[5];
     unsigned long addr;
-    int su_fd = -1;
     int tmp_fd;
     struct file *ksud_file;
     const struct cred *old_cred;
@@ -290,13 +289,6 @@ static long ksu_handle_execve_sucompat_common_internal(const char __user **filen
         PT_REGS_NATIVE_PARM3(regs) = orig_regs[2];
         PT_REGS_NATIVE_SYSCALL_PARM4(regs) = orig_regs[3];
         PT_REGS_NATIVE_PARM5(regs) = orig_regs[4];
-    } else {
-        // Only grant the scoped driver capability after the selected root
-        // profile has been applied successfully.
-        su_fd = ksu_install_su_fd();
-        if (su_fd < 0) {
-            pr_warn("install su session fd failed: %d\n", su_fd);
-        }
     }
     return ret;
 
