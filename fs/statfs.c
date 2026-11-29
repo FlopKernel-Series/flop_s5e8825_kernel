@@ -104,7 +104,7 @@ extern struct vfsmount *susfs_get_non_sus_vfsmnt_from_vfsmnt(struct vfsmount *vf
 #endif //#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-int susfs_calculate_f_flags(struct vfsmount *mnt)
+int calculate_f_flags_wrapper(struct vfsmount *mnt)
 {
 	return calculate_f_flags(mnt);
 }
