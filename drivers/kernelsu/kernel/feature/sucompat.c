@@ -22,6 +22,7 @@
 #endif
 #include <linux/ptrace.h>
 #include <linux/fcntl.h>
+#include <linux/jump_label.h>
 
 #include "objsec.h"
 
@@ -41,18 +42,25 @@
 #define SU_PATH "/system/bin/su"
 #define SH_PATH "/system/bin/sh"
 
-bool ksu_su_compat_enabled __read_mostly = true;
+DEFINE_STATIC_KEY_TRUE(ksu_su_compat_enabled);
 
 static int su_compat_feature_get(u64 *value)
 {
-	*value = ksu_su_compat_enabled ? 1 : 0;
+	*value = static_key_enabled(&ksu_su_compat_enabled) ? 1 : 0;
 	return 0;
 }
 
 static int su_compat_feature_set(u64 value)
 {
 	bool enable = value != 0;
-	ksu_su_compat_enabled = enable;
+
+	if (enable == static_key_enabled(&ksu_su_compat_enabled))
+		return 0;
+
+	if (enable)
+		static_branch_enable(&ksu_su_compat_enabled);
+	else
+		static_branch_disable(&ksu_su_compat_enabled);
 	pr_info("su_compat: set to %d\n", enable);
 	return 0;
 }
@@ -78,12 +86,47 @@ static char __user *ksud_user_path(void)
 	return userspace_stack_buffer(ksud_path, sizeof(ksud_path));
 }
 
-int ksu_handle_faccessat(int *dfd, const char __user **filename_user,
+int ksu_handle_faccessat(int *dfd, struct filename **filename,
+		int *mode, int *__unused_flags)
+{
+	if (unlikely(IS_ERR(*filename) || (*filename)->name == NULL))
+		return 0;
+
+	if (likely(memcmp((*filename)->name, SU_PATH, sizeof(SU_PATH))))
+		return 0;
+
+	if (!ksu_is_allow_uid_for_current(current_uid().val))
+		return 0;
+
+	ksu_compat_sulog('a');
+	pr_info("faccessat su->sh!\n");
+	memcpy((void *)((*filename)->name), SH_PATH, sizeof(SH_PATH));
+	return 0;
+}
+
+int ksu_handle_stat(int *dfd, struct filename **filename, int *flags)
+{
+	if (unlikely(IS_ERR(*filename) || (*filename)->name == NULL))
+		return 0;
+
+	if (likely(memcmp((*filename)->name, SU_PATH, sizeof(SU_PATH))))
+		return 0;
+
+	if (!ksu_is_allow_uid_for_current(current_uid().val))
+		return 0;
+
+	ksu_compat_sulog('s');
+	pr_info("newfstatat su->sh!\n");
+	memcpy((void *)((*filename)->name), SH_PATH, sizeof(SH_PATH));
+	return 0;
+}
+
+int ksu_handle_faccessat_user(int *dfd, const char __user **filename_user,
 		int *mode, int *__unused_flags)
 {
 	const char su[] = SU_PATH;
 
-	if (!ksu_su_compat_enabled) {
+	if (!static_branch_likely(&ksu_su_compat_enabled)) {
 		return 0;
 	}
 
@@ -104,12 +147,12 @@ int ksu_handle_faccessat(int *dfd, const char __user **filename_user,
 	return 0;
 }
 
-int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags)
+int ksu_handle_stat_user(int *dfd, const char __user **filename_user, int *flags)
 {
 	// const char sh[] = SH_PATH;
 	const char su[] = SU_PATH;
 
-	if (!ksu_su_compat_enabled){
+	if (!static_branch_likely(&ksu_su_compat_enabled)) {
 		return 0;
 	}
 
@@ -152,7 +195,7 @@ static long ksu_handle_execve_sucompat_common(const char __user **filename_user,
 	if (unlikely(!filename_user))
 		goto do_orig_execve;
 
-	if (!ksu_su_compat_enabled)
+	if (!static_branch_likely(&ksu_su_compat_enabled))
 		goto do_orig_execve;
 
 	if (!ksu_is_allow_uid_for_current(current_uid().val))
@@ -245,7 +288,7 @@ int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
 	if (unlikely(!filename_ptr))
 		return 0;
 
-	if (!ksu_su_compat_enabled)
+	if (!static_branch_likely(&ksu_su_compat_enabled))
 		return 0;
 
 	if (!ksu_is_allow_uid_for_current(current_uid().val))
