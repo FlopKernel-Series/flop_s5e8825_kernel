@@ -109,6 +109,10 @@ int calculate_f_flags_wrapper(struct vfsmount *mnt)
 	return calculate_f_flags(mnt);
 }
 
+int statfs_by_dentry_wrapper(struct dentry *dentry, struct kstatfs *buf){
+	return statfs_by_dentry(dentry, buf);
+}
+
 static int susfs_statfs_by_dentry(struct dentry *dentry, struct vfsmount *mnt, struct kstatfs *buf, bool *is_fuse)
 {
 	int retval;
