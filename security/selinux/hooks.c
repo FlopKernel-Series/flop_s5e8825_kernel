@@ -105,6 +105,13 @@
 #include "audit.h"
 #include "avc_ss.h"
 
+#ifdef CONFIG_KSU_SUSFS
+extern struct selinux_state fake_state;
+extern bool ksu_selinux_hide_running __read_mostly;
+extern int my_security_context_to_sid(struct selinux_state *state,
+			    const char *scontext, u32 scontext_len, u32 *sid,
+			    gfp_t gfp);
+#endif // #ifdef CONFIG_KSU_SUSFS
 struct selinux_state selinux_state;
 #ifdef CONFIG_KSU_SUSFS
 extern struct selinux_state fake_state;
@@ -6487,6 +6494,18 @@ static int selinux_setprocattr(const char *name, void *value, size_t size)
 				     mysid, mysid, SECCLASS_PROCESS,
 				     PROCESS__SETSOCKCREATE, NULL);
 	else if (!strcmp(name, "current"))
+#ifdef CONFIG_KSU_SUSFS
+		if ((likely(!strcmp(name, "current") &&
+								 current_uid().val >= 10000 &&
+								 ksu_selinux_hide_running)))
+		{
+			error = my_security_context_to_sid(&selinux_state, value, size, &sid, GFP_KERNEL);
+			if (error)
+				return error;
+			goto bypass_orig_flow;
+		}
+#endif // #ifdef CONFIG_KSU_SUSFS
+
 		error = avc_has_perm(&selinux_state,
 				     mysid, mysid, SECCLASS_PROCESS,
 				     PROCESS__SETCURRENT, NULL);
@@ -6540,6 +6559,9 @@ static int selinux_setprocattr(const char *name, void *value, size_t size)
 			return error;
 	}
 
+#ifdef CONFIG_KSU_SUSFS
+bypass_orig_flow:
+#endif // #ifdef CONFIG_KSU_SUSFS
 	new = prepare_creds();
 	if (!new)
 		return -ENOMEM;
