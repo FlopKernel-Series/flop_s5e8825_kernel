@@ -287,7 +287,8 @@ $(info -- KernelSU Manager signature size2: $(KSU_EXPECTED_SIZE2))
 $(info -- KernelSU Manager signature hash2: $(KSU_EXPECTED_HASH2))
 endif
 
-# Trusted FinaSU manager slot: prefer slot2 when present, else slot1.
+# Trusted FinaSU manager slot: slot2 when the build supplies one, else the
+# FinaSU release certificate (sha256 of the first v2 signer certificate).
 ifndef FINASU_TRUSTED_SIZE
 ifdef KSU_EXPECTED_SIZE2
 FINASU_TRUSTED_SIZE := $(KSU_EXPECTED_SIZE2)
@@ -295,8 +296,8 @@ FINASU_TRUSTED_HASH := $(KSU_EXPECTED_HASH2)
 endif
 endif
 ifndef FINASU_TRUSTED_SIZE
-FINASU_TRUSTED_SIZE := $(KSU_EXPECTED_SIZE)
-FINASU_TRUSTED_HASH := $(KSU_EXPECTED_HASH)
+FINASU_TRUSTED_SIZE := 0x2cc
+FINASU_TRUSTED_HASH := 2d89b50aaf1db013c2b6738f973f48b62ea21a3a8d7216bfec3521065d448458
 endif
 ccflags-y += -DFINASU_TRUSTED_SIZE=$(FINASU_TRUSTED_SIZE)
 ccflags-y += -DFINASU_TRUSTED_HASH=\"$(FINASU_TRUSTED_HASH)\"
