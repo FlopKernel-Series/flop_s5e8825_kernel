@@ -15,14 +15,14 @@ void ksu_sucompat_exit(void);
 
 // Handler functions exported for hook_manager
 // kernels < 6.1 pass a raw const char __user **, not struct filename **
-#if defined(CONFIG_KSU_SUSFS) && LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+// the kernel hooks of this tree already pass struct filename ** on 5.10
+#if defined(CONFIG_KSU_SUSFS) || LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
 int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode, int *__unused_flags);
 int ksu_handle_stat(int *dfd, struct filename **filename, int *flags);
 #else
 int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *__unused_flags);
 int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);
-int ksu_handle_post_execve(int *fd, const char *filename, void *argv, void *envp, int *flags, int *retval);
-#endif // #ifdef CONFIG_KSU_SUSFS
+#endif // #if defined(CONFIG_KSU_SUSFS) || LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
 
 #ifdef CONFIG_KSU_TRACEPOINT_HOOK
 #include <asm/current.h>
