@@ -18,11 +18,11 @@
 #include <linux/pagemap.h>
 #include <linux/compat.h>
 
-#ifdef CONFIG_KSU_SUSFS
 #include <linux/ksu_hook_compat.h>
+#ifdef CONFIG_KSU_SUSFS
 #include <linux/version.h>
 #endif
-#if defined(CONFIG_KSU_SUSFS) || defined(CONFIG_KSU_MANUAL_HOOK)
+#if defined(CONFIG_KSU_SUSFS) || defined(KSU_MANUAL_HOOK_SITES)
 #include <linux/susfs_def.h>
 #endif
 #include <linux/uaccess.h>
@@ -244,7 +244,7 @@ static int vfs_statx(int dfd, const char __user *filename, int flags,
 	struct path path;
 	unsigned lookup_flags = 0;
 	int error;
-#ifdef CONFIG_KSU_MANUAL_HOOK
+#if defined(CONFIG_KSU_HOOK_SUSFS_INLINE) || defined(KSU_MANUAL_HOOK_SITES)
 	struct filename *fname = NULL;
 #endif
 
@@ -260,7 +260,7 @@ static int vfs_statx(int dfd, const char __user *filename, int flags,
 		lookup_flags |= LOOKUP_EMPTY;
 
 retry:
-#ifdef CONFIG_KSU_MANUAL_HOOK
+#if defined(CONFIG_KSU_HOOK_SUSFS_INLINE) || defined(KSU_MANUAL_HOOK_SITES)
 	fname = getname_flags(filename, lookup_flags, NULL);
 
 	if (likely(susfs_is_current_proc_no_su()))
@@ -468,7 +468,7 @@ SYSCALL_DEFINE2(newlstat, const char __user *, filename,
 	return cp_new_stat(&stat, statbuf);
 }
 
-#if defined(CONFIG_KSU_MANUAL_HOOK) && (defined(CONFIG_KSU_SUKI) || defined(CONFIG_KSU_NEXT))
+#if defined(KSU_MANUAL_HOOK_SITES) && (defined(CONFIG_KSU_SUKI) || defined(CONFIG_KSU_NEXT))
 extern void ksu_handle_newfstat_ret(unsigned int *fd, struct stat __user **statbuf_ptr);
 #if defined(__ARCH_WANT_STAT64) || defined(__ARCH_WANT_COMPAT_STAT64)
 extern void ksu_handle_fstat64_ret(unsigned long *fd, struct stat64 __user **statbuf_ptr);
@@ -496,7 +496,7 @@ SYSCALL_DEFINE2(newfstat, unsigned int, fd, struct stat __user *, statbuf)
 
 	if (!error)
 		error = cp_new_stat(&stat, statbuf);
-#if defined(CONFIG_KSU_MANUAL_HOOK) && \
+#if defined(KSU_MANUAL_HOOK_SITES) && \
 	(defined(CONFIG_KSU_SUKI) || defined(CONFIG_KSU_NEXT))
 	if (!error)
 		ksu_handle_newfstat_ret(&fd, &statbuf);
@@ -628,7 +628,7 @@ SYSCALL_DEFINE2(fstat64, unsigned long, fd, struct stat64 __user *, statbuf)
 
 	if (!error)
 		error = cp_new_stat64(&stat, statbuf);
-#if defined(CONFIG_KSU_MANUAL_HOOK) && \
+#if defined(KSU_MANUAL_HOOK_SITES) && \
 	(defined(CONFIG_KSU_SUKI) || defined(CONFIG_KSU_NEXT))
 	if (!error)
 		ksu_handle_fstat64_ret(&fd, &statbuf);

@@ -32,7 +32,8 @@
 #include <linux/ima.h>
 #include <linux/dnotify.h>
 #include <linux/compat.h>
-#if defined(CONFIG_KSU_SUSFS) || defined(CONFIG_KSU_MANUAL_HOOK)
+#include <linux/ksu_hook_compat.h>
+#if defined(CONFIG_KSU_SUSFS) || defined(KSU_MANUAL_HOOK_SITES)
 #include <linux/susfs_def.h>
 #endif
 #include "internal.h"
@@ -397,7 +398,7 @@ static const struct cred *access_override_creds(void)
 	return old_cred;
 }
 
-#ifdef CONFIG_KSU_MANUAL_HOOK
+#if defined(CONFIG_KSU_HOOK_SUSFS_INLINE) || defined(KSU_MANUAL_HOOK_SITES)
 extern struct static_key_true ksu_su_compat_enabled;
 extern bool __ksu_is_allow_uid_for_current(uid_t uid);
 extern int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode, int *__unused_flags);
@@ -410,7 +411,7 @@ static long do_faccessat(int dfd, const char __user *filename, int mode, int fla
 	int res;
 	unsigned int lookup_flags = LOOKUP_FOLLOW;
 	const struct cred *old_cred = NULL;
-#ifdef CONFIG_KSU_MANUAL_HOOK
+#if defined(CONFIG_KSU_HOOK_SUSFS_INLINE) || defined(KSU_MANUAL_HOOK_SITES)
 	struct filename *fname = NULL;
 #endif
 
@@ -432,7 +433,7 @@ static long do_faccessat(int dfd, const char __user *filename, int mode, int fla
 	}
 
 retry:
-#ifdef CONFIG_KSU_MANUAL_HOOK
+#if defined(CONFIG_KSU_HOOK_SUSFS_INLINE) || defined(KSU_MANUAL_HOOK_SITES)
 	fname = getname_flags(filename, lookup_flags, NULL);
 
 	if (likely(susfs_is_current_proc_no_su()))

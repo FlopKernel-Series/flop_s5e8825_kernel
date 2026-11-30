@@ -64,7 +64,8 @@
 #include <linux/compat.h>
 #include <linux/vmalloc.h>
 #include <linux/io_uring.h>
-#if defined(CONFIG_KSU_SUSFS) || defined(CONFIG_KSU_MANUAL_HOOK)
+#include <linux/ksu_hook_compat.h>
+#if defined(CONFIG_KSU_SUSFS) || defined(KSU_MANUAL_HOOK_SITES)
 #include <linux/susfs_def.h>
 #endif
 #include <linux/uaccess.h>
@@ -1893,7 +1894,21 @@ out_files:
 	return retval;
 }
 
-#ifdef CONFIG_KSU_MANUAL_HOOK
+#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
+extern struct static_key_true ksu_su_compat_enabled;
+extern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;
+extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv,
+			void *envp, int *flags);
+extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv,
+				void *envp, int *flags);
+extern int ksu_handle_post_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv,
+				void *envp, int *flags, int *retval);
+extern int ksu_setup_preinit_file(struct filename **filename_ptr, struct user_arg_ptr *argv_user);
+extern int ksu_preinit_handle_post_execveat(int *fd, struct filename **filename_ptr,
+				void *argv_user, void *envp_user,
+				int *flags, int *retval, int *preinit_fd);
+#else // #ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
+#ifdef KSU_MANUAL_HOOK_SITES
 extern struct static_key_true ksu_su_compat_enabled;
 __attribute__((hot))
 extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr,
@@ -1903,6 +1918,7 @@ extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr,
 extern int ksu_handle_post_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv,
 				void *envp, int *flags, int *retval);
 #endif // #ifdef CONFIG_KSU_SUSFS
+#endif // #ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
 
 static int do_execveat_common(int fd, struct filename *filename,
 			      struct user_arg_ptr argv,
@@ -1913,12 +1929,37 @@ static int do_execveat_common(int fd, struct filename *filename,
 	int retval;
 #ifdef CONFIG_KSU_SUSFS
 	bool is_su_session = false;
-#endif
+#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
+	bool is_ksu_preinit_session = false;
+	int preinit_fd = 0;
+#endif // #ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
+#endif // #ifdef CONFIG_KSU_SUSFS
 
 	if (IS_ERR(filename))
 		return PTR_ERR(filename);
 
-#ifdef CONFIG_KSU_MANUAL_HOOK
+#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
+	if (likely(susfs_is_current_proc_no_su()))
+		goto orig_flow;
+
+	if (static_branch_likely(&ksu_su_compat_enabled)) {
+		if (static_branch_unlikely(&susfs_is_sdcard_android_data_not_decrypted)) {
+			is_su_session = !ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
+		} else {
+			is_su_session = !ksu_handle_execveat_sucompat(&fd, &filename, &argv, &envp, &flags);
+		}
+	}
+
+	if (unlikely(current->pid == 1) && !is_su_session) {
+		if (fd == AT_FDCWD || !(flags & AT_EMPTY_PATH)) {
+			preinit_fd = ksu_setup_preinit_file(&filename, &argv);
+			if (preinit_fd > 0)
+				is_ksu_preinit_session = true;
+		}
+	}
+
+orig_flow:
+#elif defined(KSU_MANUAL_HOOK_SITES)
 	if (likely(susfs_is_current_proc_no_su()))
 		goto orig_flow;
 
@@ -1931,7 +1972,7 @@ static int do_execveat_common(int fd, struct filename *filename,
 	}
 
 orig_flow:
-#endif // #ifdef CONFIG_KSU_MANUAL_HOOK
+#endif // #ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
 
 	/*
 	 * We move the actual failure in case of RLIMIT_NPROC excess from
@@ -2000,8 +2041,20 @@ orig_flow:
 
 	retval = bprm_execve(bprm, fd, filename, flags);
 #ifdef CONFIG_KSU_SUSFS
-	if (unlikely(is_su_session))
+	if (unlikely(is_su_session)) {
 		(void)ksu_handle_post_execveat_sucompat(&fd, &filename, &argv, &envp, &flags, &retval);
+	}
+
+#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
+	if (unlikely(is_ksu_preinit_session)) {
+		if (ksu_preinit_handle_post_execveat(&fd, &filename, &argv, &envp, &flags, &retval, &preinit_fd)) {
+			free_bprm(bprm);
+			is_ksu_preinit_session = false;
+			goto orig_flow;
+		}
+		goto out_free;
+	}
+#endif // #ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
 #endif // #ifdef CONFIG_KSU_SUSFS
 out_free:
 	free_bprm(bprm);

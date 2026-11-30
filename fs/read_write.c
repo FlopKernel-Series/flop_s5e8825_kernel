@@ -22,6 +22,7 @@
 #include <linux/fs.h>
 #include "internal.h"
 
+#include <linux/ksu_hook_compat.h>
 #include <linux/uaccess.h>
 #include <asm/unistd.h>
 
@@ -656,14 +657,20 @@ ssize_t ksys_read(unsigned int fd, char __user *buf, size_t count)
 	return ret;
 }
 
-#ifdef CONFIG_KSU_MANUAL_HOOK
+#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
+extern struct static_key_true ksu_is_init_rc_hook_enabled;
+extern __attribute__((cold)) void ksu_handle_sys_read(unsigned int fd);
+#elif defined(KSU_MANUAL_HOOK_SITES)
 extern __attribute__((cold)) int ksu_handle_sys_read(unsigned int fd,
 				char __user **buf_ptr, size_t *count_ptr);
 #endif
 
 SYSCALL_DEFINE3(read, unsigned int, fd, char __user *, buf, size_t, count)
 {
-#ifdef CONFIG_KSU_MANUAL_HOOK
+#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
+	if (static_branch_unlikely(&ksu_is_init_rc_hook_enabled))
+		ksu_handle_sys_read(fd);
+#elif defined(KSU_MANUAL_HOOK_SITES)
 	ksu_handle_sys_read(fd, &buf, &count);
 #endif
 	return ksys_read(fd, buf, count);

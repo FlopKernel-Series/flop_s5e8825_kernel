@@ -74,6 +74,8 @@
 #include <asm/io.h>
 #include <asm/unistd.h>
 
+#include <linux/ksu_hook_compat.h>
+
 #include "uid16.h"
 
 #include <trace/hooks/sys.h>
@@ -632,8 +634,11 @@ SYSCALL_DEFINE1(setuid, uid_t, uid)
 	return __sys_setuid(uid);
 }
 
-#ifdef CONFIG_KSU_MANUAL_HOOK
+/* KernelSU Next hooks setresuid itself, with a two argument handler. */
+#if (defined(KSU_MANUAL_HOOK_SITES) && !defined(CONFIG_KSU_NEXT)) || \
+	defined(CONFIG_KSU_HOOK_SUSFS_INLINE)
 extern int ksu_handle_setresuid(uid_t ruid, uid_t euid, uid_t suid);
+#define KSU_HAS_SETRESUID_HOOK
 #endif
 
 /*
@@ -649,7 +654,7 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
 	kuid_t kruid, keuid, ksuid;
 	bool ruid_new, euid_new, suid_new;
 
-#ifdef CONFIG_KSU_MANUAL_HOOK
+#ifdef KSU_HAS_SETRESUID_HOOK
 	(void)ksu_handle_setresuid(ruid, euid, suid);
 #endif
 
