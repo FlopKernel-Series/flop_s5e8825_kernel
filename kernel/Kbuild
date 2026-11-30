@@ -1,0 +1,315 @@
+kernelsu-objs := core/init.o
+
+ifeq ($(CONFIG_KSU),y)
+ifneq ($(CONFIG_KALLSYMS_ALL),y)
+$(error Built-in KernelSU requires CONFIG_KALLSYMS_ALL=y for runtime data symbols such as sys_call_table)
+endif
+endif
+
+kernelsu-objs += feature/kernel_umount.o
+kernelsu-objs += feature/module_blacklist.o
+kernelsu-objs += feature/netisolate.o
+kernelsu-objs += feature/sulog.o
+kernelsu-objs += feature/sucompat.o
+kernelsu-objs += feature/uts_view.o
+
+kernelsu-objs += hook/lsm_hook.o
+kernelsu-objs += hook/setuid_hook.o
+ifndef CONFIG_KSU_HOOK_SUSFS_INLINE
+kernelsu-objs += hook/syscall_event_bridge.o
+kernelsu-objs += hook/syscall_hook_manager.o
+endif
+kernelsu-objs += hook/tp_marker.o
+ifeq ($(CONFIG_ARM64),y)
+kernelsu-objs += hook/init_module_filter.o
+kernelsu-objs += hook/arm64/patch_memory.o
+kernelsu-objs += hook/arm64/syscall_hook.o
+else ifeq ($(CONFIG_X86_64),y)
+kernelsu-objs += hook/x86_64/patch_memory.o
+kernelsu-objs += hook/x86_64/syscall_hook.o
+else ifeq ($(CONFIG_RISCV),y)
+kernelsu-objs += hook/riscv64/patch_memory.o
+kernelsu-objs += hook/riscv64/syscall_hook.o
+endif
+
+kernelsu-objs += infra/file_wrapper.o
+kernelsu-objs += infra/event_queue.o
+kernelsu-objs += infra/seccomp_cache.o
+kernelsu-objs += infra/su_mount_ns.o
+kernelsu-objs += infra/symbol_resolver.o
+
+ifneq ($(CONFIG_KSU_DISABLE_MANAGER),y)
+kernelsu-objs += manager/apk_sign.o
+kernelsu-objs += manager/pkg_observer.o
+kernelsu-objs += manager/throne_tracker.o
+kernelsu-objs += manager/dynamic_manager.o
+endif
+
+kernelsu-objs += policy/allowlist.o
+kernelsu-objs += policy/app_profile.o
+kernelsu-objs += policy/feature.o
+
+kernelsu-objs += runtime/boot_event.o
+kernelsu-objs += runtime/ksud_integration.o
+
+kernelsu-objs += infra/btf_parser.o
+kernelsu-objs += selinux/inode.o
+kernelsu-objs += selinux/selinux.o
+kernelsu-objs += selinux/rules.o
+kernelsu-objs += selinux/sepolicy.o
+
+kernelsu-objs += sulog/event.o
+kernelsu-objs += sulog/fd.o
+
+kernelsu-objs += supercall/dispatch.o
+kernelsu-objs += supercall/perm.o
+kernelsu-objs += supercall/supercall.o
+
+kernelsu-objs += feature/adb_root.o
+
+kernelsu-objs += feature/selinux_hide.o
+kernelsu-objs += feature/shell_su_adb_only.o
+kernelsu-objs += feature/avc_spoof.o
+kernelsu-objs += feature/mount_view_filter.o
+
+kernelsu-$(CONFIG_KSU_SUSFS) += extension/susfs.o
+
+ifdef KBUILD_EXTMOD
+ifeq ($(CONFIG_KSU_DISABLE_MANAGER),y)
+ccflags-y += -DCONFIG_KSU_DISABLE_MANAGER=1
+endif
+ifneq ($(CONFIG_KSU_DYNAMIC_MANAGER),n)
+ccflags-y += -DCONFIG_KSU_DYNAMIC_MANAGER=1
+endif
+ifeq ($(CONFIG_KSU_DISABLE_POLICY),y)
+ccflags-y += -DCONFIG_KSU_DISABLE_POLICY=1
+endif
+ifeq ($(CONFIG_KSU_DEBUG),y)
+ccflags-y += -DCONFIG_KSU_DEBUG=1
+endif
+ifeq ($(CONFIG_KSU_X86_PATCH_SYSCALL_DISPATCHER),y)
+ccflags-y += -DCONFIG_KSU_X86_PATCH_SYSCALL_DISPATCHER=1
+endif
+endif
+
+ccflags-y += -I$(srctree)/security/selinux -I$(srctree)/security/selinux/include
+ccflags-y += -I$(objtree)/security/selinux -include $(srctree)/include/uapi/asm-generic/errno.h
+
+ifneq ($(KBUILD_EXTMOD),)
+# 6.18 exports the external module source as srcroot when M/MO are used.
+ifneq ($(srcroot),)
+KSU_KERNEL_DIR := $(srcroot)
+endif
+endif
+ifndef KSU_KERNEL_DIR
+ifeq ($(filter /%,$(src)),)
+KSU_KERNEL_DIR := $(srctree)/$(src)
+else
+KSU_KERNEL_DIR := $(src)
+endif
+endif
+
+ccflags-y += -I$(KSU_KERNEL_DIR) -I$(KSU_KERNEL_DIR)/include
+
+ifeq ($(CONFIG_KSU_SUSFS),y)
+# SUSFS v2.4.0 makes the driver register the types and allow rules it injects.
+# Earlier patch sets have no such entry points, so the call sites are compiled out.
+SUSFS_REGISTRATION_PROBE := $(shell grep -q 'susfs_add_sus_type' $(srctree)/fs/susfs.c 2>/dev/null; echo $$?)
+ifeq ($(SUSFS_REGISTRATION_PROBE),0)
+ccflags-y += -DKSU_SUSFS_HAS_TYPE_REGISTRATION=1
+endif
+
+# The SELinux call sites are independent of the syscall hook backend.
+SUSFS_SELINUXFS := $(srctree)/security/selinux/selinuxfs.c
+SUSFS_SELINUX_LSM := $(srctree)/security/selinux/hooks.c
+SUSFS_SELINUX_HOOKS := $(shell \
+	grep -Eq '^[[:space:]]*\[SEL_CONTEXT\][[:space:]]*=[[:space:]]*handle_sel_write_context,' $(SUSFS_SELINUXFS) && \
+	grep -Eq '^[[:space:]]*\[SEL_ACCESS\][[:space:]]*=[[:space:]]*handle_sel_write_access,' $(SUSFS_SELINUXFS) && \
+	grep -q 'ksu_selinux_hide_running' $(SUSFS_SELINUXFS) && \
+	grep -q 'ksu_selinux_hide_running' $(SUSFS_SELINUX_LSM) && \
+	grep -Eq '^[[:space:]]*LSM_HOOK_INIT\(setprocattr,[[:space:]]*handle_selinux_setprocattr\)' $(SUSFS_SELINUX_LSM) && echo y)
+ifeq ($(SUSFS_SELINUX_HOOKS),y)
+ccflags-y += -DKSU_SUSFS_HAS_SELINUX_HOOKS=1
+else
+SUSFS_SELINUX_NATIVE := $(shell \
+	grep -Eq '^[[:space:]]*\[SEL_CONTEXT\][[:space:]]*=[[:space:]]*sel_write_context,' $(SUSFS_SELINUXFS) && \
+	grep -Eq '^[[:space:]]*\[SEL_ACCESS\][[:space:]]*=[[:space:]]*sel_write_access,' $(SUSFS_SELINUXFS) && \
+	grep -Eq '^[[:space:]]*LSM_HOOK_INIT\(setprocattr,[[:space:]]*selinux_setprocattr\)' $(SUSFS_SELINUX_LSM) && \
+	! grep -Eq 'ksu_selinux_hide_|fake_status|handle_sel_(write|open)|handle_selinux_setprocattr|my_(write_context|write_access|setprocattr)|susfs_.*(context|access|setprocattr)' \
+		$(SUSFS_SELINUXFS) $(SUSFS_SELINUX_LSM) && echo y)
+ifeq ($(SUSFS_SELINUX_NATIVE),y)
+ccflags-y += -DKSU_SUSFS_HAS_NATIVE_SELINUX_HOOKS=1
+endif
+endif
+endif
+
+ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
+ifneq ($(CONFIG_KSU_SUSFS),y)
+$(error SUSFS Inline requires CONFIG_KSU_SUSFS=y)
+endif
+ifdef KBUILD_EXTMOD
+$(error SUSFS Inline does not support LKM builds)
+endif
+SUSFS_INLINE_CHECK_RESULT := $(shell $(KSU_KERNEL_DIR)/tools/check_susfs_inline.sh "$(srctree)"; echo $$?)
+ifeq ($(lastword $(SUSFS_INLINE_CHECK_RESULT)),0)
+else
+$(error SUSFS Inline hook-site check failed)
+endif
+endif
+
+KSU_UAPI_INC := $(objtree)/usr/include
+ifneq ($(wildcard $(KSU_UAPI_INC)/linux/unistd.h),)
+kernelsu-objs += preinit/preinit.o
+kernelsu-objs += preinit/blob.o
+
+KSU_RUNNER_CFLAGS := $(CLANG_FLAGS) -std=gnu11 -Os -Wall \
+	-nostdinc -isystem $(shell $(CC) -print-file-name=include) \
+	-I$(KSU_KERNEL_DIR)/preinit/runner/nolibc -I$(KSU_UAPI_INC) \
+	-I$(KSU_KERNEL_DIR)/include \
+	-ffreestanding -fno-stack-protector -fno-pic -fno-pie \
+	-fno-asynchronous-unwind-tables -fno-unwind-tables \
+	-ffunction-sections -fdata-sections
+
+# The runner is exec'd by PID 1, so it has to load on every page size a
+# target can use: the kernel rejects a PT_LOAD whose p_offset and p_vaddr
+# disagree modulo PAGE_SIZE (elf_map() computes p_offset - ELF_PAGEOFFSET()
+# and vm_mmap() returns -EINVAL for an unaligned offset). ld.lld defaults to
+# 4K on x86_64 and 64K on arm64, so pin the maximum and lay the segments out
+# contiguously instead of relying on the emulation's default.
+KSU_RUNNER_LDFLAGS := -static -nostdlib -e _start --gc-sections -s \
+	-z max-page-size=0x10000 -z noseparate-code
+
+quiet_cmd_ksu_runner = RUNNER  $@
+      cmd_ksu_runner = $(CC) $(KSU_RUNNER_CFLAGS) -c -o $@.o $< && \
+		$(LD) $(KSU_RUNNER_LDFLAGS) -o $@ $@.o && \
+		rm -f $@.o
+
+$(obj)/preinit/runner.elf: $(KSU_KERNEL_DIR)/preinit/runner/runner.c \
+		$(wildcard $(KSU_KERNEL_DIR)/preinit/runner/nolibc/*.h \
+			   $(KSU_KERNEL_DIR)/preinit/runner/nolibc/sys/*.h \
+			   $(KSU_KERNEL_DIR)/include/uapi/*.h) FORCE
+	$(call if_changed,ksu_runner)
+
+targets += preinit/runner.elf
+$(obj)/preinit/blob.o: $(obj)/preinit/runner.elf
+asflags-y += -DKSU_PREINIT_RUNNER_BIN=\"$(obj)/preinit/runner.elf\"
+else
+ifeq ($(KSU_REQUIRE_PREINIT),1)
+$(error Target UAPI headers missing at $(KSU_UAPI_INC); preinit runner is required)
+endif
+$(warning Target UAPI headers missing at $(KSU_UAPI_INC); preinit disabled)
+ccflags-y += -DKSU_NO_PREINIT
+endif
+
+obj-$(CONFIG_KSU) += kernelsu.o
+
+MDIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+
+# Workaround bazel
+# https://github.com/tiann/KernelSU/pull/316#issuecomment-1479043219
+GIT := $(shell PATH="$$PATH":/usr/bin:/usr/local/bin which git)
+ifneq ($(GIT),)
+# Check if this is a git repository
+# Try to detect Git repo intelligently
+GIT_ROOT := $(shell cd $(MDIR) && $(GIT) rev-parse --show-toplevel 2>/dev/null)
+ifneq ($(GIT_ROOT),)
+KERNEL_GIT_ROOT := $(shell cd $(srctree) && $(GIT) rev-parse --show-toplevel 2>/dev/null)
+ifneq ($(GIT_ROOT),$(KERNEL_GIT_ROOT))
+# Only set version if it's a different repo from kernel
+$(shell cd $(GIT_ROOT) && [ -f .git/shallow ] && $(GIT) fetch --unshallow 2>/dev/null || true)
+KSU_GIT_VERSION := $(shell cd $(GIT_ROOT) && $(GIT) rev-list --count HEAD 2>/dev/null)
+KSU_GIT_VERSION_VALID := 1
+$(info -- KernelSU: Git repo detected at $(GIT_ROOT))
+endif
+endif
+else
+$(warning -- KernelSU: Git not detected, make sure git is installed in your PATH!)
+endif
+
+
+# Calculate version if git version is available
+ifdef KSU_GIT_VERSION_VALID
+# ksu_version: major * 10000 + git version + 200 for historical reasons
+$(eval KSU_VERSION=$(shell expr 30000 + $(KSU_GIT_VERSION)))
+$(info -- KernelSU version: $(KSU_VERSION))
+ccflags-y += -DKSU_VERSION=$(KSU_VERSION)
+KSU_VERSION_TAG := $(shell cd $(GIT_ROOT) && $(GIT) describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
+KSU_VERSION_SHA := $(shell cd $(GIT_ROOT) && $(GIT) rev-parse --short=8 HEAD 2>/dev/null)
+KSU_VERSION_BRANCH := $(shell cd $(GIT_ROOT) && $(GIT) rev-parse --abbrev-ref HEAD 2>/dev/null)
+KSU_VERSION_FULL := v$(if $(KSU_VERSION_TAG),$(KSU_VERSION_TAG),unknown)-$(KSU_VERSION_SHA)@$(KSU_VERSION_BRANCH)
+else
+# If there is no .git directory, use default version
+$(warning "KSU_GIT_VERSION not defined! It is better to make KernelSU a git repository!")
+ccflags-y += -DKSU_VERSION=16
+KSU_VERSION_FULL := v0.0.0-00000000@unknown
+endif
+
+$(info -- KernelSU version full: $(KSU_VERSION_FULL))
+ccflags-y += -DKSU_VERSION_FULL=\"$(KSU_VERSION_FULL)\"
+
+KSU_NEW_DCACHE_FLUSH := $(shell grep -q __flush_dcache_area $(srctree)/arch/arm64/include/asm/cacheflush.h ; echo $$?)
+$(info -- KSU_NEW_DCACHE_FLUSH: $(KSU_NEW_DCACHE_FLUSH))
+
+
+ifndef KSU_EXPECTED_SIZE
+KSU_EXPECTED_SIZE := 0x033b
+endif
+
+ifndef KSU_EXPECTED_HASH
+KSU_EXPECTED_HASH := c371061b19d8c7d7d6133c6a9bafe198fa944e50c1b31c9d8daa8d7f1fc2d2d6
+endif
+
+ifdef KSU_MANAGER_PACKAGE
+ccflags-y += -DKSU_MANAGER_PACKAGE=\"$(KSU_MANAGER_PACKAGE)\"
+$(info -- KernelSU Manager package name: $(KSU_MANAGER_PACKAGE))
+endif
+
+$(info -- KernelSU Manager signature size: $(KSU_EXPECTED_SIZE))
+$(info -- KernelSU Manager signature hash: $(KSU_EXPECTED_HASH))
+
+ccflags-y += -DEXPECTED_SIZE=$(KSU_EXPECTED_SIZE)
+ccflags-y += -DEXPECTED_HASH=\"$(KSU_EXPECTED_HASH)\"
+
+ifdef KSU_EXPECTED_SIZE2
+ifndef KSU_EXPECTED_HASH2
+$(error KSU_EXPECTED_HASH2 must be set when KSU_EXPECTED_SIZE2 is set)
+endif
+ccflags-y += -DEXPECTED_SIZE2=$(KSU_EXPECTED_SIZE2)
+ccflags-y += -DEXPECTED_HASH2=\"$(KSU_EXPECTED_HASH2)\"
+# The second slot carries one extra trusted manager signature. Test builds fill it
+# with a throwaway key, which is why defining it also raises the PR-build flag; set
+# KSU_SECOND_SIGNATURE_RELEASE=1 when that slot holds a release key instead.
+ifeq ($(KSU_SECOND_SIGNATURE_RELEASE),1)
+ccflags-y += -DSECOND_SIGNATURE_RELEASE=1
+$(info -- KernelSU Manager second signature is a release key)
+endif
+$(info -- KernelSU Manager signature size2: $(KSU_EXPECTED_SIZE2))
+$(info -- KernelSU Manager signature hash2: $(KSU_EXPECTED_HASH2))
+endif
+
+# Trusted FinaSU manager slot: prefer slot2 when present, else slot1.
+ifndef FINASU_TRUSTED_SIZE
+ifdef KSU_EXPECTED_SIZE2
+FINASU_TRUSTED_SIZE := $(KSU_EXPECTED_SIZE2)
+FINASU_TRUSTED_HASH := $(KSU_EXPECTED_HASH2)
+endif
+endif
+ifndef FINASU_TRUSTED_SIZE
+FINASU_TRUSTED_SIZE := $(KSU_EXPECTED_SIZE)
+FINASU_TRUSTED_HASH := $(KSU_EXPECTED_HASH)
+endif
+ccflags-y += -DFINASU_TRUSTED_SIZE=$(FINASU_TRUSTED_SIZE)
+ccflags-y += -DFINASU_TRUSTED_HASH=\"$(FINASU_TRUSTED_HASH)\"
+
+# Recognition-only preset managers; bit mask selects which rows are compiled in.
+ifndef KSU_PRESET_MANAGER_MASK
+KSU_PRESET_MANAGER_MASK := 0xff
+endif
+ccflags-y += -DKSU_PRESET_MANAGER_MASK=$(KSU_PRESET_MANAGER_MASK)
+
+ccflags-y += -DKSU_NEW_DCACHE_FLUSH=$(KSU_NEW_DCACHE_FLUSH)
+
+ccflags-y += -Wno-strict-prototypes -Wno-int-conversion -Wno-gcc-compat -Wno-missing-prototypes
+ccflags-y += -Wno-declaration-after-statement -Wno-unused-function
+
+# Keep a new line here!! Because someone may append config
