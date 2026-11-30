@@ -2,6 +2,8 @@
 #define __KSU_H_SUCOMPAT
 #include <linux/types.h>
 
+struct filename;
+
 extern struct static_key_true ksu_su_compat_enabled;
 
 void ksu_sucompat_init(void);
