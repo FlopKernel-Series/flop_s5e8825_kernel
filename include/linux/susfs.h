@@ -16,12 +16,6 @@
 #define SUSFS_VARIANT "GKI"
 #endif
 
-/*********/
-/* MACRO */
-/*********/
-#define getname_safe(name) (name == NULL ? ERR_PTR(-EINVAL) : getname(name))
-#define putname_safe(name) (IS_ERR(name) ? NULL : putname(name))
-
 /********/
 /* ENUM */
 /********/
@@ -50,6 +44,12 @@ struct st_susfs_sus_path_list {
 };
 #endif
 
+
+/* sus_path uid filter */
+struct st_susfs_sus_path_uid_filter {
+	char                                    app_strings[SUSFS_APP_STR_BUF_SIZE];
+	int                                     err;
+};
 /* sus_mount */
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 struct st_susfs_hide_sus_mnts_for_non_su_procs {
@@ -201,6 +201,8 @@ struct st_susfs_version {
 	char                                    susfs_version[16];
 	int                                     err;
 };
+void susfs_set_sus_path_uid_filter(void __user **user_info);
+void susfs_parse_sus_path_app_strings(void);
 
 /***********************/
 /* FORWARD DECLARATION */
