@@ -6,6 +6,11 @@
 #include <linux/types.h>
 #include <linux/version.h>
 
+#if defined(CONFIG_KSU_SUKI) && defined(CONFIG_KSU_SUSFS) && \
+	!defined(CONFIG_KSU_MANUAL_HOOK) && !defined(CONFIG_KSU_HOOK_SUSFS_INLINE)
+#define CONFIG_KSU_HOOK_SUSFS_INLINE 1
+#endif
+
 /* The hook-site checker rejects the manual hook guard, so hide it here. */
 #if defined(CONFIG_KSU_MANUAL_HOOK)
 #define KSU_MANUAL_HOOK_SITES 1
