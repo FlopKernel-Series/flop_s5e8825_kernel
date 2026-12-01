@@ -227,23 +227,33 @@ $(warning -- KernelSU: Git not detected, make sure git is installed in your PATH
 endif
 
 
+# FinaSU is vendored.
+KSU_VERSION_OVERRIDE := 33241
+KSU_TAG_NAME_OVERRIDE := v1.8.1
+KSU_COMMIT_SHA_OVERRIDE := 652b7bc0849deb2ac49d84a208823cae72f338d3
+KSU_BRANCH_NAME_OVERRIDE := detached
+
 # Calculate version if git version is available
 ifdef KSU_GIT_VERSION_VALID
 # ksu_version: major * 10000 + git version + 200 for historical reasons
-$(eval KSU_VERSION=$(shell expr 30000 + $(KSU_GIT_VERSION)))
-$(info -- KernelSU version: $(KSU_VERSION))
-ccflags-y += -DKSU_VERSION=$(KSU_VERSION)
+KSU_VERSION_FALLBACK := $(shell expr 30000 + $(KSU_GIT_VERSION))
 KSU_VERSION_TAG := $(shell cd $(GIT_ROOT) && $(GIT) describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
 KSU_VERSION_SHA := $(shell cd $(GIT_ROOT) && $(GIT) rev-parse --short=8 HEAD 2>/dev/null)
 KSU_VERSION_BRANCH := $(shell cd $(GIT_ROOT) && $(GIT) rev-parse --abbrev-ref HEAD 2>/dev/null)
-KSU_VERSION_FULL := v$(if $(KSU_VERSION_TAG),$(KSU_VERSION_TAG),unknown)-$(KSU_VERSION_SHA)@$(KSU_VERSION_BRANCH)
 else
 # If there is no .git directory, use default version
 $(warning "KSU_GIT_VERSION not defined! It is better to make KernelSU a git repository!")
-ccflags-y += -DKSU_VERSION=16
-KSU_VERSION_FULL := v0.0.0-00000000@unknown
+KSU_VERSION_FALLBACK := 16
 endif
 
+KSU_VERSION := $(if $(strip $(KSU_VERSION_OVERRIDE)),$(KSU_VERSION_OVERRIDE),$(KSU_VERSION_FALLBACK))
+KSU_TAG_NAME := $(if $(strip $(KSU_TAG_NAME_OVERRIDE)),$(patsubst v%,%,$(KSU_TAG_NAME_OVERRIDE)),$(if $(strip $(KSU_VERSION_TAG)),$(KSU_VERSION_TAG),unknown))
+KSU_COMMIT_SHA := $(if $(strip $(KSU_COMMIT_SHA_OVERRIDE)),$(shell echo $(KSU_COMMIT_SHA_OVERRIDE) | cut -c1-8),$(if $(strip $(KSU_VERSION_SHA)),$(KSU_VERSION_SHA),00000000))
+KSU_BRANCH_NAME := $(if $(strip $(KSU_BRANCH_NAME_OVERRIDE)),$(KSU_BRANCH_NAME_OVERRIDE),$(if $(strip $(KSU_VERSION_BRANCH)),$(KSU_VERSION_BRANCH),unknown))
+KSU_VERSION_FULL := v$(KSU_TAG_NAME)-$(KSU_COMMIT_SHA)@$(KSU_BRANCH_NAME)
+
+$(info -- KernelSU version: $(KSU_VERSION))
+ccflags-y += -DKSU_VERSION=$(KSU_VERSION)
 $(info -- KernelSU version full: $(KSU_VERSION_FULL))
 ccflags-y += -DKSU_VERSION_FULL=\"$(KSU_VERSION_FULL)\"
 
