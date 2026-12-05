@@ -133,11 +133,11 @@ config KSU_SUSFS_ENABLE_LOG
 	  SUSFS logging.
 
 config KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
-	bool "Enable to automatically hide ksu and susfs symbols from /proc/kallsyms"
+	bool "Enable to hide ksu and susfs symbols from /proc/kallsyms"
 	depends on KSU_SUSFS
 	default y
 	help
-	  Hide KernelSU and SUSFS symbols from /proc/kallsyms for all processes.
+	  Remove KernelSU and SUSFS symbols when generating kallsyms.
 
 config KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
 	bool "Enable to spoof /proc/bootconfig (gki) or /proc/cmdline (non-gki)"

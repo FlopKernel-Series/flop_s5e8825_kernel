@@ -210,11 +210,11 @@ config KSU_SUSFS_ENABLE_LOG
         - Allow logging susfs log to kernel, uncheck it to completely disable all susfs log.
 
 config KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
-    bool "Enable to automatically hide ksu and susfs symbols from /proc/kallsyms"
+    bool "Enable to hide ksu and susfs symbols from /proc/kallsyms"
     depends on KSU_SUSFS
     default y
     help
-        - Automatically hide ksu and susfs symbols from '/proc/kallsyms'.
+        - Remove KernelSU and SUSFS symbols when generating kallsyms.
         - Effective on all processes.
 
 config KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
