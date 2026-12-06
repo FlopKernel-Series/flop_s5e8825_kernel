@@ -3,8 +3,8 @@ menu "KernelSU"
 config KSU
 	  tristate "KernelSU function support"
       select KALLSYMS
-	  depends on KSU_SUKI
-      default y if KSU_SUKI
+	  depends on KSU_BAKA
+      default y if KSU_BAKA
 	  help
 		Enable kernel-level root privileges on Android System.
 		Choose "m" here to build KernelSU as LKM
@@ -78,40 +78,41 @@ config KSU_MULTI_MANAGER_SUPPORT
 	help
 		Enable multi KernelSU manager support
 
-# choice
-# 	prompt "KernelSU Hooking Method"
-# 	depends on KSU
-# 	default KSU_TRACEPOINT_HOOK
-# 	help
-# 	  Select the hooking method for KernelSU.
-# 	  Note: Tracepoint Syscall Redirect hook is only supported for GKI2(5.10+)
+choice
+	prompt "KernelSU Hooking Method"
+	depends on KSU
+	default KSU_TRACEPOINT_HOOK
+	help
+	  Select the hooking method for KernelSU.
+	  Note: Tracepoint Syscall Redirect hook is only supported for GKI2(5.10+)
 
-# config KSU_TRACEPOINT_HOOK
-# 	bool "Tracepoint Syscall Redirect"
-# 	help
-# 	  The standard, upstream method for modern kernels. 
-# 	  Utilizes GKI tracepoints for syscall redirection. 
-# 	  The implementation is only for devices with GKI2 support.
-# 	  Support for kernel 5.10+
+config KSU_TRACEPOINT_HOOK
+	bool "Tracepoint Syscall Redirect"
+	help
+	  The standard, upstream method for modern kernels.
+	  Utilizes GKI tracepoints for syscall redirection.
+	  The implementation is only for devices with GKI2 support.
+	  Support for kernel 5.10+
 
-# config KSU_MANUAL_HOOK
-# 	bool "Manually hook KernelSU"
-# 	depends on KSU != m
-# 	help
-# 	  If enabled, it hooks the required KernelSU syscalls 
-# 	  with a manually-patched function.
-# 	  Support for kernel 3.4+
+config KSU_MANUAL_HOOK
+	bool "Manually hook KernelSU"
+	depends on KSU != m
+	help
+	  If enabled, it hooks the required KernelSU syscalls
+	  with a manually-patched function.
+	  Support for kernel 3.4+
 
-config KSU_SUSFS
+config KSU_BAKA_SUSFS
 	bool "SUSFS Inline Hook"
-	depends on THREAD_INFO_IN_TASK && 64BIT
+	depends on KSU=y && THREAD_INFO_IN_TASK && 64BIT
+	select KSU_SUSFS
 	help
 	  Patch and Enable SUSFS to kernel with KernelSU.
 	  SuSFS Officially support kernel 5.10+
-	  This KSU driver support it for 4.3+ in KSU side, 
+	  This KSU driver support it for 4.3+ in KSU side,
 	  But the kernel side susfs compatibility MUST completed by yourself.
 
-# endchoice
+endchoice
 
 menu "KernelSU - Manual Hook Auto hook"
     depends on KSU_MANUAL_HOOK
@@ -244,14 +245,6 @@ config KSU_SUSFS_SUS_MAP
         - It does NOT hide any inline hooks or PLT hooks caused by the injected library itself.
         - It may not be able to evade detections by apps that implement a good injection detection.
         - Effective only on zygote spawned umounted user app process >= 10000.
-
-config KSU_SUSFS_SUS_MEMFD
-    bool "Enable to block sus memfd"
-    depends on KSU_SUSFS
-    default y
-    help
-        - Allow blocking the creation of user-defined memfd.
-        - Effective on all processes.
 
 config KSU_SUSFS_PRIORITY_UID_FILTER
     bool "Enable SUSFS priority UID filter"

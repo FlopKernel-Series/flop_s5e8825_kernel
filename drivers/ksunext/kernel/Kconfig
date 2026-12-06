@@ -2,8 +2,8 @@ menu "KernelSU"
 
 config KSU
 	tristate "KernelSU function support"
-	depends on KPROBES && EXT4_FS
-	default y
+	depends on KSU_NEXT && KPROBES && EXT4_FS
+	default y if KSU_NEXT
 	help
 	  Enable kernel-level root privileges on Android System.
 	  Requires CONFIG_KPROBES for kernel hooking support.

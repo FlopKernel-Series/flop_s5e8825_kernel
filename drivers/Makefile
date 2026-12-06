@@ -19,8 +19,8 @@ obj-y				+= pwm/
 obj-y				+= pci/
 
 # Kernel SU variants
-obj-$(CONFIG_KSU_NEXT)		+= kernelsu/kernel/
-obj-$(CONFIG_KSU_SUKI)		+= sukisu/kernel/
+obj-$(CONFIG_KSU_NEXT)		+= ksunext/kernel/
+obj-$(CONFIG_KSU_BAKA)		+= sukisu/kernel/
 obj-$(CONFIG_KSU_FINASU)		+= finasu/kernel/
 
 obj-$(CONFIG_PARISC)		+= parisc/

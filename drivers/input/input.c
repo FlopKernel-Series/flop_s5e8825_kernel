@@ -376,7 +376,7 @@ static int input_get_disposition(struct input_dev *dev,
 	return disposition;
 }
 
-#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
+#ifdef CONFIG_KSU_SUSFS
 extern struct static_key_true ksu_is_input_hook_enabled;
 extern __attribute__((cold)) int ksu_handle_input_handle_event(
 			unsigned int *type, unsigned int *code, int *value);
@@ -390,12 +390,11 @@ static void input_handle_event(struct input_dev *dev,
 {
 	int disposition = input_get_disposition(dev, type, code, &value);
 
-#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
+#ifdef CONFIG_KSU_SUSFS
 	if (static_branch_unlikely(&ksu_is_input_hook_enabled))
 		ksu_handle_input_handle_event(&type, &code, &value);
 #elif defined(KSU_MANUAL_HOOK_SITES)
-	if (ksu_input_site_active())
-		ksu_handle_input_handle_event(&type, &code, &value);
+	ksu_handle_input_handle_event(&type, &code, &value);
 #endif
 
 	if (disposition != INPUT_IGNORE_EVENT && type != EV_SYN)
@@ -459,26 +458,10 @@ static void input_handle_event(struct input_dev *dev,
  * to 'seed' initial state of a switch or initial position of absolute
  * axis, etc.
  */
-#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
-extern struct static_key_true ksu_is_input_hook_enabled;
-extern __attribute__((cold)) int ksu_handle_input_handle_event(
-			unsigned int *type, unsigned int *code, int *value);
-#elif defined(KSU_MANUAL_HOOK_SITES)
-extern __attribute__((cold)) int ksu_handle_input_handle_event(
-			unsigned int *type, unsigned int *code, int *value);
-#endif
 void input_event(struct input_dev *dev,
 		 unsigned int type, unsigned int code, int value)
 {
 	unsigned long flags;
-
-#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
-	if (static_branch_unlikely(&ksu_is_input_hook_enabled))
-		ksu_handle_input_handle_event(&type, &code, &value);
-#elif defined(KSU_MANUAL_HOOK_SITES)
-	if (ksu_input_site_active())
-		ksu_handle_input_handle_event(&type, &code, &value);
-#endif
 
 	if (is_event_supported(type, dev->evbit, EV_MAX)) {
 

@@ -4,91 +4,44 @@ choice
 	help
 	  Select which Kernel SU variant to build.
 
-config KSU_NEXT
-	bool "KernelSU Next"
-	select OVERLAY_FS
-	select KPROBES
-	select EXT4_FS
-	help
-	  Enable KernelSU Next.
-	  This is the standard KernelSU Next variant.
-
-config KSU_SUKI
-	bool "SukiSU Ultra"
+config KSU_BAKA
+	bool "BakaSU"
 	select OVERLAY_FS
 	help
-	  Enable SukiSU Ultra with SUSFS support.
+	  Enable BakaSU.
 	  This is a KernelSU fork with additional features.
+
+config KSU_NEXT
+	bool "KernelSU-Next"
+	select OVERLAY_FS
+	help
+	  Enable KernelSU-Next.
+	  This is a KernelSU fork.
 
 config KSU_FINASU
 	bool "FinaSU"
 	select OVERLAY_FS
-	select EXT4_FS
 	help
 	  Enable FinaSU.
 	  LyraVoid's KernelSU fork with SUSFS inline hook support.
 
 endchoice
 
-choice
-	prompt "Hook method"
-	optional
-	depends on KSU_NEXT || KSU_SUKI
-	help
-	  Select which hook method to use.
-
-config KSU_KPROBES_HOOK
-	bool "Use kprobes"
-	depends on KPROBES
-	help
-	  Use kprobes for function hooking.
-
-config KSU_TRACEPOINT_HOOK
-	bool "Use tracepoints"
-	depends on TRACEPOINTS
-	help
-	  Use tracepoints for function hooking.
-	  Only supported by SukiSU.
-
-config KSU_MANUAL_HOOK
-	bool "Use manual hooks"
-	help
-	  Use manual hooks instead of kprobes/tracepoints.
-
-config KSU_SYSCALL_HOOK
-	bool "KernelSU syscall hook mode."
-	depends on KPROBES && KRETPROBES && HAVE_SYSCALL_TRACEPOINTS
-	help
-	  Enable KPROBES, KRETPROBES and TRACEPOINT hook for KernelSU core.
-	  This should not be used on kernel below 5.10.
-
-endchoice
-
-# Common options
-config KSU_DEBUG
-	bool "KernelSU debug mode"
-	depends on KSU
-	default n
-	help
-	  Enable KernelSU debug mode.
-
-config KSU_ALLOWLIST_WORKAROUND
-	bool "Session Keyring Init workaround"
-	depends on KSU
-	default n
-	help
-	  Enable session keyring init workaround for problematic devices.
-	  Useful for situations where the SU allowlist is not kept after a reboot.
-
-# Load variant-specific configs
-if KSU_NEXT
-source "drivers/kernelsu/kernel/Kconfig"
+if KSU_BAKA
+source "drivers/sukisu/kernel/Kconfig"
 endif
 
-if KSU_SUKI
-source "drivers/sukisu/kernel/Kconfig"
+if KSU_NEXT
+source "drivers/ksunext/kernel/Kconfig"
 endif
 
 if KSU_FINASU
 source "drivers/finasu/kernel/Kconfig"
 endif
+
+config KSU_SUSFS
+	bool "KernelSU addon - SUSFS" if !KSU_BAKA
+	depends on KSU=y && THREAD_INFO_IN_TASK && 64BIT
+	default n
+	help
+	  Patch and enable SUSFS to the kernel with KernelSU.

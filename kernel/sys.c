@@ -646,9 +646,7 @@ SYSCALL_DEFINE1(setuid, uid_t, uid)
 	return __sys_setuid(uid);
 }
 
-/* KernelSU Next hooks setresuid itself, with a two argument handler. */
-#if (defined(KSU_MANUAL_HOOK_SITES) && !defined(CONFIG_KSU_NEXT)) || \
-	defined(CONFIG_KSU_HOOK_SUSFS_INLINE)
+#if defined(CONFIG_KSU_SUSFS) || defined(KSU_MANUAL_HOOK_SITES)
 extern int ksu_handle_setresuid(uid_t ruid, uid_t euid, uid_t suid);
 #define KSU_HAS_SETRESUID_HOOK
 #endif

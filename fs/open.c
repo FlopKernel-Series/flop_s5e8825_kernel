@@ -33,7 +33,7 @@
 #include <linux/dnotify.h>
 #include <linux/compat.h>
 #include <linux/ksu_hook_compat.h>
-#if defined(CONFIG_KSU_SUSFS) || defined(KSU_MANUAL_HOOK_SITES)
+#ifdef CONFIG_KSU_SUSFS
 #include <linux/susfs_def.h>
 #endif
 #include "internal.h"
@@ -398,10 +398,12 @@ static const struct cred *access_override_creds(void)
 	return old_cred;
 }
 
-#if defined(CONFIG_KSU_HOOK_SUSFS_INLINE) || defined(KSU_MANUAL_HOOK_SITES)
+#ifdef CONFIG_KSU_SUSFS
 extern struct static_key_true ksu_su_compat_enabled;
 extern bool __ksu_is_allow_uid_for_current(uid_t uid);
 extern int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode, int *__unused_flags);
+#elif defined(KSU_MANUAL_HOOK_SITES)
+extern int ksu_handle_faccessat(int *dfd, const char __user **filename, int *mode, int *flags);
 #endif
 
 static long do_faccessat(int dfd, const char __user *filename, int mode, int flags)
@@ -411,7 +413,7 @@ static long do_faccessat(int dfd, const char __user *filename, int mode, int fla
 	int res;
 	unsigned int lookup_flags = LOOKUP_FOLLOW;
 	const struct cred *old_cred = NULL;
-#if defined(CONFIG_KSU_HOOK_SUSFS_INLINE) || defined(KSU_MANUAL_HOOK_SITES)
+#ifdef CONFIG_KSU_SUSFS
 	struct filename *fname = NULL;
 #endif
 
@@ -433,7 +435,7 @@ static long do_faccessat(int dfd, const char __user *filename, int mode, int fla
 	}
 
 retry:
-#if defined(CONFIG_KSU_HOOK_SUSFS_INLINE) || defined(KSU_MANUAL_HOOK_SITES)
+#ifdef CONFIG_KSU_SUSFS
 	fname = getname_flags(filename, lookup_flags, NULL);
 
 	if (likely(susfs_is_current_proc_no_su()))
@@ -448,6 +450,9 @@ orig_flow:
 	res = filename_lookup(dfd, fname, lookup_flags, &path, NULL);
 	/* no putname(fname) here as filename_lookup() has it done for us already */
 #else
+#ifdef KSU_MANUAL_HOOK_SITES
+	ksu_handle_faccessat(&dfd, &filename, &mode, &flags);
+#endif
 	res = user_path_at(dfd, filename, lookup_flags, &path);
 #endif
 	if (res)
