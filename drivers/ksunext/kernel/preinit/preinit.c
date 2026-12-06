@@ -96,6 +96,7 @@ static bool is_selinux_setup(const char __user *const __user *argv_user)
     return !strcmp(buf, expected);
 }
 
+#ifndef CONFIG_KSU_SUSFS
 bool ksu_preinit_handle_execve(const char __user **filename_user, const char __user *const __user *argv_user,
                                int orig_nr, struct pt_regs *regs, long *ret)
 {
@@ -161,3 +162,72 @@ bool ksu_preinit_handle_execve(const char __user **filename_user, const char __u
     }
     return true;
 }
+#else
+#include <linux/compat.h>
+struct user_arg_ptr {
+#ifdef CONFIG_COMPAT
+    bool is_compat;
+#endif
+    union {
+        const char __user *const __user *native;
+#ifdef CONFIG_COMPAT
+        const compat_uptr_t __user *compat;
+#endif
+    } ptr;
+};
+
+int ksu_setup_preinit_file(struct filename **filename_ptr, struct user_arg_ptr *argv_user)
+{
+    char fd_path[32] = { 0 };
+    struct file *file;
+    struct path path;
+    int fd, len;
+
+    if (likely(!READ_ONCE(ksu_preinit_file)))
+        return -EINVAL;
+
+    if (!filename_ptr || IS_ERR(*filename_ptr) || !(*filename_ptr)->name || !argv_user)
+        return -EINVAL;
+
+    if (strcmp((*filename_ptr)->name, INIT_PATH) || !is_selinux_setup(argv_user->ptr.native))
+        return -EINVAL;
+
+    file = xchg(&ksu_preinit_file, NULL);
+    if (!file)
+        return -EINVAL;
+
+    fd = get_unused_fd_flags(O_CLOEXEC);
+    if (fd < 0) {
+        pr_err("preinit: get fd failed: %d\n", fd);
+        fput(file);
+        return -EINVAL;
+    }
+    fd_install(fd, file);
+
+    len = snprintf(fd_path, sizeof(fd_path), "/proc/self/fd/%d", fd);
+    if (kern_path(fd_path, LOOKUP_FOLLOW, &path)) {
+        pr_err("preinit: %s not reachable, booting without preinit\n", fd_path);
+        ksu_close_fd(fd);
+        return -EINVAL;
+    }
+    path_put(&path);
+
+    memset((void *)(*filename_ptr)->name, 0, strlen((*filename_ptr)->name));
+    memcpy((void *)(*filename_ptr)->name, fd_path, len);
+
+    pr_info("preinit: exec runner via %s\n", fd_path);
+    return fd;
+}
+
+int ksu_preinit_handle_post_execveat(int *fd, struct filename **filename_ptr, void *argv_user, void *envp_user,
+                                     int *flags, int *retval, int *preinit_fd)
+{
+    if (*retval && *preinit_fd > 0) {
+        ksu_close_fd(*preinit_fd);
+        memset((void *)(*filename_ptr)->name, 0, strlen((*filename_ptr)->name));
+        memcpy((void *)(*filename_ptr)->name, INIT_PATH, strlen(INIT_PATH));
+        return -EINVAL;
+    }
+    return 0;
+}
+#endif

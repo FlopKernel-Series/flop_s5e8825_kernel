@@ -16,6 +16,9 @@
 #include "klog.h" // IWYU pragma: keep
 #include "manager/manager_identity.h"
 #include "manager/throne_tracker.h"
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs.h>
+#endif
 
 static DEFINE_MUTEX(throne_tracker_mutex);
 
@@ -423,6 +426,12 @@ out:
 out_revert_cred:
 	revert_creds(old_cred);
 	mutex_unlock(&throne_tracker_mutex);
+#ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
+	susfs_parse_priority_app_strings();
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+	susfs_parse_sus_path_app_strings();
+#endif
 }
 
 void __init ksu_throne_tracker_init()

@@ -43,4 +43,86 @@ config KSU_X86_PATCH_SYSCALL_DISPATCHER
 	  Dynamically patch x64's hardened syscall dispatcher to support syscall hooks. This is a
 	  replacement for a kernel source code patch, and is useful for x86_64 LKM mode.
 
+menu "KernelSU - SUSFS"
+	depends on KSU_SUSFS
+
+config KSU_SUSFS_SUS_PATH
+	bool "Enable to hide suspicious path"
+	depends on KSU_SUSFS
+	default y
+	help
+	  Allow hiding the user-defined path and all its sub-paths from various
+	  system calls.
+
+config KSU_SUSFS_SUS_MOUNT
+	bool "Enable to hide suspicious mounts"
+	depends on KSU_SUSFS
+	default y
+	help
+	  Assign fake mnt_id and fake mnt_group_id to mounts created by the ksu
+	  process until /sdcard is decrypted, and hide all sus mounts from
+	  /proc/self/[mounts|mountinfo|mountstat] for non-su processes.
+
+config KSU_SUSFS_SUS_KSTAT
+	bool "Enable to spoof suspicious kstat"
+	depends on KSU_SUSFS
+	default y
+	help
+	  Allow spoofing the kstat of a user-defined file or directory.
+
+config KSU_SUSFS_SPOOF_UNAME
+	bool "Enable to spoof uname"
+	depends on KSU_SUSFS
+	default y
+	help
+	  Allow spoofing the string returned by the uname syscall.
+
+config KSU_SUSFS_ENABLE_LOG
+	bool "Enable logging susfs log to kernel"
+	depends on KSU_SUSFS
+	default y
+	help
+	  Allow logging susfs messages to the kernel log.
+
+config KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
+	bool "Enable to automatically hide ksu and susfs symbols from /proc/kallsyms"
+	depends on KSU_SUSFS
+	default y
+	help
+	  Hide ksu and susfs symbols from /proc/kallsyms.
+
+config KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
+	bool "Enable to spoof /proc/bootconfig (gki) or /proc/cmdline (non-gki)"
+	depends on KSU_SUSFS
+	default y
+	help
+	  Spoof the output of /proc/bootconfig or /proc/cmdline with a
+	  user-defined file.
+
+config KSU_SUSFS_OPEN_REDIRECT
+	bool "Enable to redirect a path to be opened with another path"
+	depends on KSU_SUSFS
+	default y
+	help
+	  Allow redirecting a target path to be opened with another
+	  user-defined path.
+
+config KSU_SUSFS_SUS_MAP
+	bool "Enable hiding some mmapped real files from different proc maps interfaces"
+	depends on KSU_SUSFS
+	default y
+	help
+	  Allow hiding mmapped real files from /proc/<pid>/[maps|smaps|
+	  smaps_rollup|map_files|mem|pagemap].
+
+config KSU_SUSFS_PRIORITY_UID_FILTER
+	bool "Enable SUSFS priority UID filter"
+	depends on KSU_SUSFS
+	default y
+	help
+	  Hide configured application UIDs from getpriority, setpriority,
+	  ioprio_get, and ioprio_set for unprivileged app processes.
+
+endmenu
+
 endmenu

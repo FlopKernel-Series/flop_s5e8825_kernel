@@ -68,4 +68,11 @@ static inline int ksu_selinux_superblock_init(void)
 
 extern u32 ksu_file_sid;
 
+#ifdef CONFIG_KSU_SUSFS
+void susfs_set_batch_sid(void);
+bool susfs_is_current_zygote_domain(void);
+bool susfs_is_current_zygote_next_domain(void);
+bool susfs_is_current_ksu_domain(void);
+#endif
+
 #endif

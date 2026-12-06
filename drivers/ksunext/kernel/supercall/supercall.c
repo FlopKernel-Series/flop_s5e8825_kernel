@@ -20,6 +20,10 @@
 #include "manager/manager_identity.h"
 
 #include "sulog/event.h"
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+#include "feature/susfs.h"
+#endif
 
 uint32_t ksuver_override = 0;
 
@@ -119,6 +123,88 @@ static void ksu_install_fd_tw_func(struct callback_head *cb)
     kfree(tw);
 }
 
+#ifdef CONFIG_KSU_SUSFS
+int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user **arg)
+{
+    unsigned long reply = (unsigned long)*arg;
+
+    if (magic1 != KSU_INSTALL_MAGIC1)
+        return 0;
+
+    if (magic2 == SUSFS_MAGIC) {
+        if (current_uid().val != 0)
+            return -EINVAL;
+        return ksu_susfs_handle_cmd(cmd, arg);
+    }
+
+    if (magic2 == KSU_INSTALL_MAGIC2) {
+        struct ksu_install_fd_tw *tw;
+
+        tw = kzalloc(sizeof(*tw), GFP_ATOMIC);
+        if (!tw)
+            return 0;
+
+        tw->outp = (int __user *)*arg;
+        tw->cb.func = ksu_install_fd_tw_func;
+
+        if (task_work_add(current, &tw->cb, TWA_RESUME)) {
+            kfree(tw);
+            pr_warn("install fd add task_work failed\n");
+        }
+        return 0;
+    }
+
+    if (magic2 == CHANGE_MANAGER_UID) {
+        if (current_uid().val != 0)
+            return 0;
+
+        pr_info("sys_reboot: ksu_set_manager_appid to: %d\n", cmd);
+        ksu_set_manager_appid(cmd);
+
+        if (cmd == ksu_get_manager_appid()) {
+            if (copy_to_user(*arg, &reply, sizeof(reply)))
+                pr_info("sys_reboot: reply fail\n");
+        }
+        return 0;
+    }
+
+    if (magic2 == GET_SULOG_DUMP_V2) {
+        if (current_uid().val != 0)
+            return 0;
+
+        if (ksu_sulog_handle_compat_dump(*arg))
+            return 0;
+
+        if (copy_to_user(*arg, &reply, sizeof(reply)))
+            return 0;
+        return 0;
+    }
+
+    if (magic2 == CHANGE_KSUVER) {
+        if (current_uid().val != 0)
+            return 0;
+
+        pr_info("sys_reboot: ksu_change_ksuver to: %d\n", cmd);
+        ksuver_override = cmd;
+
+        if (copy_to_user(*arg, &reply, sizeof(reply)))
+            return 0;
+        return 0;
+    }
+
+    return 0;
+}
+
+void __init ksu_supercalls_init(void)
+{
+    ksu_supercall_dump_commands();
+}
+
+void __exit ksu_supercalls_exit(void)
+{
+    ksu_supercall_cleanup_state();
+}
+#else
 static int reboot_handler_pre(struct kprobe *p, struct pt_regs *regs)
 {
     struct pt_regs *real_regs = PT_REAL_REGS(regs);
@@ -285,3 +371,4 @@ void __exit ksu_supercalls_exit(void)
     unregister_kprobe(&reboot_kp);
     ksu_supercall_cleanup_state();
 }
+#endif

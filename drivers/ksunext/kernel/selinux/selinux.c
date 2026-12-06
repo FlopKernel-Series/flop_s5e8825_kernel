@@ -311,3 +311,48 @@ void escape_to_root_for_adb_root(void)
     }
     commit_creds(cred);
 }
+
+#ifdef CONFIG_KSU_SUSFS
+#define ZYGOTE_NEXT_CONTEXT "u:r:zygote_next:s0"
+#define KERNEL_PRIV_APP_DOMAIN "u:r:priv_app:s0"
+
+static u32 cached_zygote_next_sid __read_mostly = 0;
+u32 susfs_priv_app_sid __read_mostly = 0;
+u32 susfs_ksu_sid __read_mostly = 0;
+
+static void susfs_cache_sid(const char *secctx_name, u32 *sid)
+{
+    int err;
+
+    err = ksu_security_secctx_to_secid(secctx_name, strlen(secctx_name), sid);
+    if (err) {
+        pr_warn("susfs: failed to cache %s SID: %d\n", secctx_name, err);
+        *sid = 0;
+    }
+}
+
+void susfs_set_batch_sid(void)
+{
+    susfs_cache_sid(ZYGOTE_CONTEXT, &cached_zygote_sid);
+    susfs_cache_sid(ZYGOTE_NEXT_CONTEXT, &cached_zygote_next_sid);
+    susfs_cache_sid(KERNEL_SU_CONTEXT, &cached_su_sid);
+    susfs_cache_sid(INIT_CONTEXT, &cached_init_sid);
+    susfs_cache_sid(KERNEL_PRIV_APP_DOMAIN, &susfs_priv_app_sid);
+    susfs_ksu_sid = cached_su_sid;
+}
+
+bool susfs_is_current_zygote_domain(void)
+{
+    return is_zygote(current_cred());
+}
+
+bool susfs_is_current_zygote_next_domain(void)
+{
+    return is_sid_match(current_cred(), cached_zygote_next_sid, ZYGOTE_NEXT_CONTEXT);
+}
+
+bool susfs_is_current_ksu_domain(void)
+{
+    return is_ksu_domain();
+}
+#endif

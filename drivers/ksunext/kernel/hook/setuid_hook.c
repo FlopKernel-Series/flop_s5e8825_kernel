@@ -20,7 +20,46 @@
 #include "supercall/supercall.h"
 #include "hook/tp_marker.h"
 #include "feature/kernel_umount.h"
+#include "feature/susfs.h"
+#include "selinux/selinux.h"
 
+#ifdef CONFIG_KSU_SUSFS
+int ksu_handle_setresuid(uid_t ruid, uid_t euid, uid_t suid)
+{
+    uid_t old_uid = current_uid().val;
+    uid_t new_uid = ruid;
+
+    if (susfs_is_current_zygote_next_domain()) {
+        ksu_susfs_flag_zygote_child(new_uid, true);
+    }
+
+    if (unlikely(is_uid_manager(new_uid))) {
+        spin_lock_irq(&current->sighand->siglock);
+        ksu_seccomp_allow_cache(current->seccomp.filter, __NR_reboot);
+        spin_unlock_irq(&current->sighand->siglock);
+
+        ksu_install_fd();
+        return 0;
+    }
+
+    if (ksu_is_allow_uid_for_current(new_uid)) {
+        if (current->seccomp.mode == SECCOMP_MODE_FILTER &&
+            current->seccomp.filter) {
+            spin_lock_irq(&current->sighand->siglock);
+            ksu_seccomp_allow_cache(current->seccomp.filter, __NR_reboot);
+            spin_unlock_irq(&current->sighand->siglock);
+        }
+    }
+
+    if (susfs_is_current_zygote_domain()) {
+        ksu_susfs_flag_zygote_child(new_uid, false);
+    }
+
+    ksu_handle_umount(old_uid, new_uid);
+
+    return 0;
+}
+#else
 int ksu_handle_setresuid(uid_t old_uid, uid_t new_uid)
 {
     // we rely on the fact that zygote always call setresuid(3) with same uids
@@ -52,6 +91,7 @@ int ksu_handle_setresuid(uid_t old_uid, uid_t new_uid)
 
     return 0;
 }
+#endif
 
 void __init ksu_setuid_hook_init(void)
 {

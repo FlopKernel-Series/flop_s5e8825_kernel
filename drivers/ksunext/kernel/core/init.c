@@ -14,6 +14,7 @@
 #include "manager/throne_tracker.h"
 #include "hook/syscall_event_bridge.h"
 #include "hook/syscall_hook_manager.h"
+#include "hook/setuid_hook.h"
 #include "hook/lsm_hook.h"
 #include "runtime/ksud.h"
 #include "runtime/ksud_boot.h"
@@ -24,9 +25,11 @@
 #include "hook/syscall_hook.h"
 #include "feature/adb_root.h"
 #include "feature/selinux_hide.h"
+#include "feature/sucompat.h"
 #include "feature/module_blacklist.h"
 #include "feature/shell_su_adb_only.h"
 #include "feature/sulog.h"
+#include "feature/susfs.h"
 #include "infra/symbol_resolver.h"
 #include "preinit/preinit.h"
 
@@ -153,7 +156,9 @@ int __init kernelsu_init(void)
 		return ret;
 	}
 
+#ifndef CONFIG_KSU_SUSFS
 	ksu_syscall_hook_init();
+#endif
 
 	// Block modules early, before vendor modules are loaded in second stage.
 	ksu_module_blacklist_init();
@@ -167,6 +172,7 @@ int __init kernelsu_init(void)
 
 	ksu_supercalls_init();
 	ksu_app_profile_init();
+	ksu_susfs_init();
 
 	if (ksu_late_loaded) {
 		pr_info("late load mode, skipping kprobe hooks\n");
@@ -184,7 +190,13 @@ int __init kernelsu_init(void)
 		ksu_load_allow_list();
 
 		ksu_stop_ksud_execve_hook();
+#ifndef CONFIG_KSU_SUSFS
 		ksu_syscall_hook_manager_init();
+#else
+		ksu_setuid_hook_init();
+		ksu_sucompat_init();
+		ksu_avc_spoof_init();
+#endif
 
 		ksu_throne_tracker_init();
 		ksu_observer_init();
@@ -201,7 +213,13 @@ int __init kernelsu_init(void)
 		}
 
 	} else {
+#ifndef CONFIG_KSU_SUSFS
 		ksu_syscall_hook_manager_init();
+#else
+		ksu_setuid_hook_init();
+		ksu_sucompat_init();
+		ksu_avc_spoof_init();
+#endif
 
 		ksu_allowlist_init();
 
@@ -225,7 +243,13 @@ int __init kernelsu_init(void)
 void __exit kernelsu_exit(void)
 {
 	// Phase 1: Stop all hooks first to prevent new callbacks
+#ifndef CONFIG_KSU_SUSFS
 	ksu_syscall_hook_manager_exit();
+#else
+	ksu_sucompat_exit();
+	ksu_setuid_hook_exit();
+	ksu_avc_spoof_exit();
+#endif
 
 	ksu_supercalls_exit();
 

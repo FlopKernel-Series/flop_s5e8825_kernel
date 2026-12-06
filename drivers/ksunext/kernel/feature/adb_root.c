@@ -177,6 +177,61 @@ static long do_ksu_adb_root_handle_execve(const char __user *filename_user, stru
     return 0;
 }
 
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/compat.h>
+#include <linux/sched/task_stack.h>
+
+struct adb_user_arg_ptr {
+#ifdef CONFIG_COMPAT
+    bool is_compat;
+#endif
+    union {
+        const char __user *const __user *native;
+#ifdef CONFIG_COMPAT
+        const compat_uptr_t __user *compat;
+#endif
+    } ptr;
+};
+
+static long is_exec_adbd_manual(const char *filename)
+{
+    static const char kAdbd[] = "/adbd";
+    static const size_t kAdbdLen = sizeof(kAdbd) - 1;
+    size_t len;
+
+    if (!filename)
+        return 0;
+
+    len = strlen(filename);
+    if (len < kAdbdLen || memcmp(filename + len - kAdbdLen, kAdbd, kAdbdLen + 1) != 0)
+        return 0;
+
+    return 1;
+}
+
+long ksu_adb_root_handle_execve_manual(const char *filename, void *envp)
+{
+    struct adb_user_arg_ptr *uenvp = (struct adb_user_arg_ptr *)envp;
+    long ret;
+
+    if (!static_branch_unlikely(&ksu_adb_root))
+        return 0;
+
+    if (!uenvp || likely(is_exec_adbd_manual(filename) != 1))
+        return 0;
+
+    if (unlikely(is_libadbroot_ok() != 1))
+        return 0;
+
+    ret = setup_ld_preload(current_pt_regs(), (unsigned long *)&uenvp->ptr.native);
+    if (ret)
+        return ret;
+
+    pr_info("escape to root for adb\n");
+    escape_to_root_for_adb_root();
+    return 0;
+}
+#else
 long ksu_adb_root_handle_execve(struct pt_regs *regs)
 {
     if (static_branch_unlikely(&ksu_adb_root)) {
@@ -194,6 +249,7 @@ long ksu_adb_root_handle_execveat(struct pt_regs *regs)
     }
     return 0;
 }
+#endif
 
 static int kernel_adb_root_feature_get(u64 *value)
 {

@@ -25,12 +25,54 @@
 #include "hook/syscall_hook.h"
 #include "supercall/supercall.h"
 #include "sulog/event.h"
+#include "selinux/selinux.h"
+#include "feature/adb_root.h"
 #include "ksu.h"
 #include "util.h"
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/compat.h>
+#include <linux/err.h>
+#include <linux/jump_label.h>
+#include <linux/string.h>
+#include <linux/susfs_def.h>
+struct user_arg_ptr {
+#ifdef CONFIG_COMPAT
+	bool is_compat;
+#endif
+	union {
+		const char __user *const __user *native;
+#ifdef CONFIG_COMPAT
+		const compat_uptr_t __user *compat;
+#endif
+	} ptr;
+};
+extern struct static_key_true ksud_execve_key;
+extern void ksu_handle_execveat_ksud(const char *path, struct user_arg_ptr *argv);
+#endif
 
 #define SU_PATH "/system/bin/su"
 #define SH_PATH "/system/bin/sh"
 
+#ifdef CONFIG_KSU_SUSFS
+DEFINE_STATIC_KEY_TRUE(ksu_su_compat_enabled);
+
+static int su_compat_feature_get(u64 *value)
+{
+	*value = static_key_enabled(&ksu_su_compat_enabled) ? 1 : 0;
+	return 0;
+}
+
+static int su_compat_feature_set(u64 value)
+{
+	bool enable = value != 0;
+	if (enable)
+		static_branch_enable(&ksu_su_compat_enabled);
+	else
+		static_branch_disable(&ksu_su_compat_enabled);
+	pr_info("su_compat: set to %d\n", enable);
+	return 0;
+}
+#else
 bool ksu_su_compat_enabled __read_mostly = true;
 
 static int su_compat_feature_get(u64 *value)
@@ -46,6 +88,7 @@ static int su_compat_feature_set(u64 value)
 	pr_info("su_compat: set to %d\n", enable);
 	return 0;
 }
+#endif
 
 static const struct ksu_feature_handler su_compat_handler = {
 	.feature_id = KSU_FEATURE_SU_COMPAT,
@@ -79,6 +122,147 @@ static bool is_ksud_exists()
 	return true;
 }
 
+#ifdef CONFIG_KSU_SUSFS
+int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode, int *__unused_flags)
+{
+	const struct cred *old_cred;
+
+	if (!static_branch_likely(&ksu_su_compat_enabled))
+		return 0;
+
+	if (unlikely(!filename || IS_ERR(*filename) || !(*filename)->name))
+		return 0;
+
+	if (likely(memcmp((*filename)->name, su_path, sizeof(su_path))))
+		return 0;
+
+	old_cred = override_creds(ksu_cred);
+	if (is_ksud_exists()) {
+		ksu_compat_sulog('a');
+		pr_info("faccessat su->ksud!\n");
+		memcpy((void *)(*filename)->name, KSUD_PATH, sizeof(KSUD_PATH));
+	}
+	revert_creds(old_cred);
+
+	return 0;
+}
+
+int ksu_handle_stat(int *dfd, struct filename **filename, int *flags)
+{
+	const struct cred *old_cred;
+
+	if (!static_branch_likely(&ksu_su_compat_enabled))
+		return 0;
+
+	if (unlikely(!filename || IS_ERR(*filename) || !(*filename)->name))
+		return 0;
+
+	if (likely(memcmp((*filename)->name, su_path, sizeof(su_path))))
+		return 0;
+
+	old_cred = override_creds(ksu_cred);
+	if (is_ksud_exists()) {
+		ksu_compat_sulog('s');
+		pr_info("newfstatat su->ksud!\n");
+		memcpy((void *)(*filename)->name, KSUD_PATH, sizeof(KSUD_PATH));
+	}
+	revert_creds(old_cred);
+
+	return 0;
+}
+
+int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags)
+{
+	struct filename *filename;
+	struct ksu_sulog_pending_event *pending_sucompat = NULL;
+	const struct cred *old_cred;
+	long ret;
+
+	if (unlikely(!filename_ptr))
+		return -EINVAL;
+
+	filename = *filename_ptr;
+	if (unlikely(IS_ERR(filename) || !filename->name))
+		return -EINVAL;
+
+	if ((*fd != AT_FDCWD) || (*flags != 0))
+		return -EINVAL;
+
+	if (envp) {
+		long adb_ret = ksu_adb_root_handle_execve_manual(filename->name, envp);
+		if (adb_ret)
+			pr_err("adb root failed: %ld\n", adb_ret);
+	}
+
+	if (!static_branch_likely(&ksu_su_compat_enabled))
+		return -EINVAL;
+
+	if (!ksu_is_allow_uid_for_current(current_uid().val))
+		return -EINVAL;
+
+	if (likely(memcmp(filename->name, su_path, sizeof(su_path))))
+		return -EINVAL;
+
+	old_cred = override_creds(ksu_cred);
+	if (!is_ksud_exists()) {
+		revert_creds(old_cred);
+		return -EINVAL;
+	}
+	revert_creds(old_cred);
+
+	ksu_compat_sulog('x');
+	pr_info("sys_execve su found\n");
+
+	if (argv) {
+		struct user_arg_ptr *uargv = (struct user_arg_ptr *)argv;
+		pending_sucompat = ksu_sulog_capture_sucompat(NULL, uargv->ptr.native, GFP_KERNEL);
+	}
+
+	ret = escape_with_root_profile();
+	if (ret)
+		pr_err("escape_with_root_profile failed: %ld\n", ret);
+	ksu_sulog_emit_pending(pending_sucompat, ret, GFP_KERNEL);
+
+	memcpy((void *)filename->name, KSUD_PATH, sizeof(KSUD_PATH));
+	return 0;
+}
+
+int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags)
+{
+	struct filename *filename = filename_ptr ? *filename_ptr : NULL;
+
+	if (filename && !IS_ERR(filename) && filename->name) {
+		if (current->pid != 1 && is_init(current_cred())) {
+			if (!strcmp(filename->name, KSUD_PATH))
+				escape_to_root_for_init();
+			else if (!strstr(filename->name, "/app_process") &&
+				 !strstr(filename->name, "/adbd") &&
+				 !strstr(filename->name, "/stub_zygote"))
+				susfs_set_current_proc_no_su();
+		}
+
+		if (static_branch_unlikely(&ksud_execve_key))
+			ksu_handle_execveat_ksud(filename->name, (struct user_arg_ptr *)argv);
+	}
+
+	return ksu_handle_execveat_sucompat(fd, filename_ptr, argv, envp, flags);
+}
+
+int ksu_handle_post_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags,
+				      int *retval)
+{
+	int su_fd;
+
+	if (!retval || *retval < 0)
+		return 0;
+
+	su_fd = ksu_install_su_fd();
+	if (su_fd < 0)
+		pr_warn("install su session fd failed: %d\n", su_fd);
+
+	return 0;
+}
+#else
 long ksu_handle_faccessat_sucompat(int orig_nr, struct pt_regs *regs)
 {
 	const char __user **filename_user, *orig_filename;
@@ -260,6 +444,7 @@ long ksu_handle_execveat_sucompat(const char __user **filename_user, int orig_nr
 	return ksu_handle_execve_sucompat_common(filename_user, (const char __user *const __user *)PT_REGS_PARM3(regs),
 						 PT_REGS_SYSCALL_PARM4(regs), true, orig_nr, regs);
 }
+#endif
 
 // sucompat: permitted process can execute 'su' to gain root access.
 void __init ksu_sucompat_init()

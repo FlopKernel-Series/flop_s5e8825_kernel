@@ -30,6 +30,17 @@
 #include "hook/syscall_hook.h"
 #include "hook/syscall_event_bridge.h"
 #include "preinit/preinit.h"
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/jump_label.h>
+DEFINE_STATIC_KEY_TRUE(ksu_is_init_rc_hook_enabled);
+DEFINE_STATIC_KEY_TRUE(ksu_is_input_hook_enabled);
+DEFINE_STATIC_KEY_TRUE(ksud_execve_key);
+
+void ksu_stop_ksud_execve_hook(void)
+{
+    static_branch_disable(&ksud_execve_key);
+}
+#endif
 
 // clang-format off
 static const char KERNEL_SU_RC[] =
@@ -467,7 +478,11 @@ static void ksu_install_rc_hook(struct file *file)
     file->f_op = &fops_proxy;
 }
 
+#ifdef CONFIG_KSU_SUSFS
+void ksu_handle_sys_read(unsigned int fd)
+#else
 static void ksu_handle_sys_read(unsigned int fd, char __user **buf_ptr, size_t *count_ptr)
+#endif
 {
     struct file *file = fget(fd);
     if (!file) {
@@ -476,6 +491,31 @@ static void ksu_handle_sys_read(unsigned int fd, char __user **buf_ptr, size_t *
     ksu_install_rc_hook(file);
     fput(file);
 }
+
+#ifdef CONFIG_KSU_SUSFS
+void ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr)
+{
+    struct file *file = fget(fd);
+
+    if (!file)
+        return;
+
+    if (is_init_rc(file)) {
+        size_t extra;
+        loff_t new_size;
+
+        pr_info("stat init.rc");
+        load_module_rc_once();
+
+        extra = ksu_rc_len + module_rc_len;
+        new_size = *kstat_size_ptr + extra;
+        pr_info("adding rc len: %lld -> %lld", *kstat_size_ptr, new_size);
+        *kstat_size_ptr = new_size;
+    }
+
+    fput(file);
+}
+#endif
 
 static unsigned int volumedown_pressed_count = 0;
 static unsigned int volumeup_pressed_count = 0;
@@ -588,6 +628,7 @@ void ksu_execveat_hook_ksud(const struct pt_regs *regs)
     ksu_execve_hook_ksud_common(filename_user, argv_user);
 }
 
+#ifndef CONFIG_KSU_SUSFS
 static long (*orig_sys_read)(const struct pt_regs *regs);
 static long ksu_sys_read(const struct pt_regs *regs)
 {
@@ -699,3 +740,30 @@ void __exit ksu_ksud_exit()
         free_module_rc();
     }
 }
+#else
+static void stop_init_rc_hook(void)
+{
+    static_branch_disable(&ksu_is_init_rc_hook_enabled);
+    pr_info("unregister init_rc hook\n");
+}
+
+void ksu_stop_input_hook_runtime(void)
+{
+    static bool input_hook_stopped = false;
+
+    if (input_hook_stopped)
+        return;
+    input_hook_stopped = true;
+    static_branch_disable(&ksu_is_input_hook_enabled);
+}
+
+void __init ksu_ksud_init(void)
+{
+}
+
+void __exit ksu_ksud_exit(void)
+{
+    if (module_rc_buf)
+        free_module_rc();
+}
+#endif
