@@ -130,7 +130,7 @@ for arg in "$@"; do
         DO_MENUCONFIG=1
     fi
     if [[ "$arg" == *k* ]]; then
-        log_info "KernelSU argument passed, a KernelSU build will be made"
+        log_info "KernelSU-Next argument passed, a KernelSU-Next build will be made"
         DO_KSU=1
     fi
     if [[ "$arg" == *s* ]]; then
@@ -202,7 +202,7 @@ fi
 LINUX_VER=$(make kernelversion 2>/dev/null)
 
 if [ "$DO_KSU" == "1" ]; then
-    FK_TYPE="KSUNext"
+    FK_TYPE="KSUNext-SUSFS"
     FK_TYPE_SHORT="KN"
 elif [ "$DO_SUKI" == "1" ]; then
     FK_TYPE="BakaSU-SUSFS"

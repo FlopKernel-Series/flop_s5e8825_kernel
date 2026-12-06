@@ -62,9 +62,9 @@ build() {
 
     # Build config fragments list
     FRAGMENTS=""
-    [ "$DO_KSU" = "1" ] && FRAGMENTS="$FRAGMENTS ksu.config"
-    [ "$DO_SUKI" = "1" ] && FRAGMENTS="$FRAGMENTS sukisu.config"
-[ "$DO_FINASU" = "1" ] && FRAGMENTS="$FRAGMENTS finasu.config"
+    [ "$DO_KSU" = "1" ] && FRAGMENTS="$FRAGMENTS ksunext.config"
+    [ "$DO_SUKI" = "1" ] && FRAGMENTS="$FRAGMENTS bakasu.config"
+    [ "$DO_FINASU" = "1" ] && FRAGMENTS="$FRAGMENTS finasu.config"
     [ "$DO_NHMOD" = "1" ] && [ "$DO_REGEN" != "1" ] && FRAGMENTS="$FRAGMENTS nethunter.config"
     [ "$DROIDSPACES" = "1" ] && [ "$DO_REGEN" != "1" ] && FRAGMENTS="$FRAGMENTS droidspaces.config"
     [ "$KCFI" = "1" ] && [ "$DO_REGEN" != "1" ] && FRAGMENTS="$FRAGMENTS kcfi.config"
