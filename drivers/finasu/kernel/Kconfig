@@ -2,8 +2,8 @@ menu "KernelSU"
 
 config KSU
 	tristate "KernelSU function support"
-	depends on KPROBES && EXT4_FS
-	default y
+	depends on KSU_FINASU && KPROBES && EXT4_FS
+	default y if KSU_FINASU
 	help
 	  Enable kernel-level root privileges on Android System.
 	  Requires CONFIG_KPROBES for kernel hooking support.
@@ -14,6 +14,7 @@ config KSU
 choice
 	prompt "KernelSU syscall hook backend"
 	depends on KSU
+	default KSU_HOOK_SUSFS_INLINE if KSU_SUSFS
 	default KSU_HOOK_TRACEPOINT
 	help
 	  Choose how KernelSU enters its syscall handlers. This choice is fixed at
@@ -21,7 +22,7 @@ choice
 
 config KSU_HOOK_TRACEPOINT
 	bool "Tracepoint"
-	depends on HAVE_SYSCALL_TRACEPOINTS
+	depends on HAVE_SYSCALL_TRACEPOINTS && !KSU_SUSFS
 	help
 	  Redirect selected syscalls through the sys_enter tracepoint and a shared
 	  dispatcher entry in sys_call_table. This is the default backend.
@@ -78,15 +79,7 @@ config KSU_X86_PATCH_SYSCALL_DISPATCHER
 	  replacement for a kernel source code patch, and is useful for x86_64 LKM mode.
 
 menu "KernelSU - SUSFS"
-config KSU_SUSFS
-	bool "KernelSU addon - SUSFS"
-	depends on KSU=y
-	depends on THREAD_INFO_IN_TASK
-	default n
-	help
-	  Compile the KernelSU side of the SUSFS interface. The SUSFS kernel
-	  implementation still has to be applied to the kernel tree, and
-	  KernelSU has to be built in rather than loaded as a module.
+	depends on KSU_SUSFS
 
 config KSU_SUSFS_SUS_PATH
 	bool "Enable to hide suspicious path"
