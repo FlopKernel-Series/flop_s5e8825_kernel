@@ -129,7 +129,7 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user 
     unsigned long reply = (unsigned long)*arg;
 
     if (magic1 != KSU_INSTALL_MAGIC1)
-        return 0;
+        return -EINVAL;
 
     if (magic2 == SUSFS_MAGIC) {
         if (current_uid().val != 0)
@@ -192,7 +192,7 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user 
         return 0;
     }
 
-    return 0;
+    return -EINVAL;
 }
 
 void __init ksu_supercalls_init(void)
