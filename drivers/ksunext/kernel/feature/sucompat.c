@@ -139,8 +139,8 @@ int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode, int *_
 	old_cred = override_creds(ksu_cred);
 	if (is_ksud_exists()) {
 		ksu_compat_sulog('a');
-		pr_info("faccessat su->ksud!\n");
-		memcpy((void *)(*filename)->name, KSUD_PATH, sizeof(KSUD_PATH));
+		pr_info("faccessat su->sh!\n");
+		memcpy((void *)(*filename)->name, SH_PATH, sizeof(SH_PATH));
 	}
 	revert_creds(old_cred);
 
@@ -163,8 +163,8 @@ int ksu_handle_stat(int *dfd, struct filename **filename, int *flags)
 	old_cred = override_creds(ksu_cred);
 	if (is_ksud_exists()) {
 		ksu_compat_sulog('s');
-		pr_info("newfstatat su->ksud!\n");
-		memcpy((void *)(*filename)->name, KSUD_PATH, sizeof(KSUD_PATH));
+		pr_info("newfstatat su->sh!\n");
+		memcpy((void *)(*filename)->name, SH_PATH, sizeof(SH_PATH));
 	}
 	revert_creds(old_cred);
 
