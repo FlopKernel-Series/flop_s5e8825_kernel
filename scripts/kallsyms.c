@@ -666,7 +666,7 @@ static bool is_ignored_symbol(const char *name, char type)
 
 	if (ksu_susfs_symbol_hide)
 		for (p = ksu_susfs_prefixes; *p; p++)
-			if (!strncmp(name, *p, strlen(*p)))
+			if (!strcmp(name, *p))
 				return true;
 
 	for (p = ignored_symbols; *p; p++)
