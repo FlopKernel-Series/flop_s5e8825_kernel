@@ -338,8 +338,7 @@ static void dpp_convert_plane_state_to_config(struct dpp_params_info *config,
 	if (simplified_rot & DRM_MODE_REFLECT_Y)
 		config->rot |= DPP_Y_FLIP;
 
-	if (!exynos_is_panfrost_active() &&
-	    has_all_bits(DRM_FORMAT_MOD_ARM_AFBC(0), fb->modifier)) {
+	if (has_all_bits(DRM_FORMAT_MOD_ARM_AFBC(0), fb->modifier)) {
 		config->comp_type = COMP_TYPE_AFBC;
 	} else
 	if (has_all_bits(DRM_FORMAT_MOD_SAMSUNG_SAJC(0), fb->modifier)) {
@@ -857,9 +856,6 @@ static int exynos_dpp_parse_dt(struct dpp_device *dpp, struct device_node *np)
 		goto fail;
 
 	of_property_read_u32(np, "attr", (u32 *)&dpp->attr);
-	/* Advertise AFBC capability when Panfrost is active so HWC assigns DPP */
-	if (exynos_is_panfrost_active())
-		dpp->attr |= (1 << DPP_ATTR_AFBC);
 	of_property_read_u32(np, "port", &dpp->port);
 
 	if (dpp->id == 0) {

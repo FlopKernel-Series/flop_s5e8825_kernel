@@ -290,8 +290,7 @@ static void plane_state_to_win_config(struct dpu_bts_win_config *win_config,
 	win_config->dbg_dma_addr = exynos_drm_fb_dma_addr(plane_state->fb, 0);
 
 	if (has_all_bits(DRM_FORMAT_MOD_SAMSUNG_SAJC(0), fb->modifier) ||
-		(!exynos_is_panfrost_active() &&
-		 has_all_bits(DRM_FORMAT_MOD_ARM_AFBC(0), fb->modifier)) ||
+		has_all_bits(DRM_FORMAT_MOD_ARM_AFBC(0), fb->modifier) ||
 			has_all_bits(DRM_FORMAT_MOD_SAMSUNG_SBWC(0, 0),
 				fb->modifier))
 		win_config->is_comp = true;
@@ -307,8 +306,7 @@ static void plane_state_to_win_config(struct dpu_bts_win_config *win_config,
 	win_config->dpp_ch = plane_state->plane->index;
 
 	win_config->comp_src = 0;
-	if (!exynos_is_panfrost_active() &&
-	    has_all_bits(DRM_FORMAT_MOD_ARM_AFBC(0), fb->modifier))
+	if (has_all_bits(DRM_FORMAT_MOD_ARM_AFBC(0), fb->modifier))
 		win_config->comp_src =
 			(fb->modifier & AFBC_FORMAT_MOD_SOURCE_MASK);
 
