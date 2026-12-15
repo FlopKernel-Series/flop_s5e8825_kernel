@@ -329,7 +329,10 @@ int panfrost_mmu_map(struct panfrost_gem_mapping *mapping)
 	struct drm_gem_object *obj = &bo->base.base;
 	struct panfrost_device *pfdev = to_panfrost_device(obj->dev);
 	struct sg_table *sgt;
-	int prot = IOMMU_READ | IOMMU_WRITE | IOMMU_CACHE;
+	int prot = IOMMU_READ | IOMMU_WRITE;
+
+	if (!bo->uncached)
+		prot |= IOMMU_CACHE;
 
 	if (WARN_ON(mapping->active))
 		return 0;

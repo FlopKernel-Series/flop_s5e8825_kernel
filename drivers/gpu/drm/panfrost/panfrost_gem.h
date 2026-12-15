@@ -57,6 +57,8 @@ struct panfrost_gem_object {
 	 * cacheability attribute of the mapping.
 	 */
 	bool wb_mmap		:1;
+	/* Imported display buffers are mapped non-cacheable. */
+	bool uncached		:1;
 };
 
 struct panfrost_gem_mapping {

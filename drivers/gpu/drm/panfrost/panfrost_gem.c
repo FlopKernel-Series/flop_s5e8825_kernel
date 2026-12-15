@@ -303,6 +303,8 @@ panfrost_gem_prime_import_sg_table(struct drm_device *dev,
 
 	bo = to_panfrost_bo(obj);
 	bo->noexec = true;
+	/* Imported buffers are displayed by a non-coherent controller. */
+	bo->uncached = true;
 
 	/*
 	 * We assign this generic label because this function cannot
