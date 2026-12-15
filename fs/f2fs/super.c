@@ -721,6 +721,30 @@ static int f2fs_set_zstd_level(struct f2fs_sb_info *sbi, const char *str)
 #endif
 #endif
 
+#define F2FS_USERDATA_NAME_LEN	16
+static bool f2fs_is_userdata(struct super_block *sb)
+{
+	struct f2fs_sb_info *sbi = F2FS_SB(sb);
+	char volume_name[F2FS_USERDATA_NAME_LEN] = {0, };
+
+	if (sb->s_bdev && sb->s_bdev->bd_part && sb->s_bdev->bd_part->info &&
+	    !strcmp((const char *)sb->s_bdev->bd_part->info->volname,
+		    "userdata"))
+		return true;
+
+	if (sbi->raw_super) {
+		utf16s_to_utf8s(sbi->raw_super->volume_name,
+				F2FS_USERDATA_NAME_LEN, UTF16_LITTLE_ENDIAN,
+				volume_name, F2FS_USERDATA_NAME_LEN);
+		volume_name[F2FS_USERDATA_NAME_LEN - 1] = '\0';
+		if (!strcmp(volume_name, "data") ||
+		    !strcmp(volume_name, "userdata"))
+			return true;
+	}
+
+	return !strncmp(sb->s_id, "dm-", 3) && !f2fs_readonly(sb);
+}
+
 static int parse_options(struct super_block *sb, char *options, bool is_remount)
 {
 	struct f2fs_sb_info *sbi = F2FS_SB(sb);
@@ -868,7 +892,12 @@ static int parse_options(struct super_block *sb, char *options, bool is_remount)
 			clear_opt(sbi, FLUSH_MERGE);
 			break;
 		case Opt_nobarrier:
-			set_opt(sbi, NOBARRIER);
+			if (f2fs_is_userdata(sb)) {
+				f2fs_info(sbi, "overriding nobarrier to strict");
+				clear_opt(sbi, NOBARRIER);
+			} else {
+				set_opt(sbi, NOBARRIER);
+			}
 			break;
 		case Opt_fastboot:
 			set_opt(sbi, FASTBOOT);
