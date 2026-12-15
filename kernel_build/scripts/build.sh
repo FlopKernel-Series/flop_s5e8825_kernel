@@ -1,3 +1,39 @@
+## A failing make stage must abort the build: silently packaging artifacts
+## from a previous run is worse than a loud failure.
+run_make() {
+    local echo_out=0 rc
+
+    if [ "$1" = "-v" ]; then
+        echo_out=1
+        shift
+    fi
+
+    set +e
+    if [ "$echo_out" = "1" ]; then
+        make "$@" 2>&1 | tee -a log.txt
+    else
+        make "$@" 2>&1 | tee -a log.txt > /dev/null
+    fi
+    rc=${PIPESTATUS[0]}
+    set -e
+    if [ "$rc" -ne 0 ]; then
+        echo -e "\n$(log_err "make failed with status $rc -- aborting before packaging")\n"
+        exit 1
+    fi
+}
+
+## Kbuild/modpost errors do not always surface as a non-zero exit status.
+check_build_log() {
+    local hits
+
+    hits=$(grep -nE "^(ERROR:|.*modpost: .*undefined!|Error [0-9]+$)" log.txt | head -5)
+    if [ -n "$hits" ]; then
+        echo -e "\n$(log_err "Build log reports errors -- aborting before packaging")\n"
+        echo "$hits"
+        exit 1
+    fi
+}
+
 build() {
     # Delete log.txt at the start
     rm -f log.txt
@@ -34,10 +70,12 @@ build() {
     [ "$KCFI" = "1" ] && [ "$DO_REGEN" != "1" ] && FRAGMENTS="$FRAGMENTS kcfi.config"
 
     if [ "$DO_QUIET" = "1" ]; then
-        make -j$(nproc --all) O=$OUTDIR CC="$CC" "$DEFCONFIG" $FRAGMENTS > /dev/null | tee log.txt
+        run_make -j$(nproc --all) O=$OUTDIR CC="$CC" "$DEFCONFIG" $FRAGMENTS
     else
-        make -j$(nproc --all) O=$OUTDIR CC="$CC" "$DEFCONFIG" $FRAGMENTS 2>&1 | tee log.txt
+        run_make -v -j$(nproc --all) O=$OUTDIR CC="$CC" "$DEFCONFIG" $FRAGMENTS
     fi
+
+    check_build_log
 
     if [ "$IS_RELEASE" = "1" ]; then
         VERSION_STR="\"-Floppy-$FK_VER-$FK_TYPE_SHORT-release\""
@@ -89,20 +127,22 @@ build() {
     echo -e "\n$(log_info "Starting compilation...")\n"
 
     if [ "$DO_QUIET" = "1" ]; then
-        make -j$(nproc --all) O=$OUTDIR CC="$CC" dtbs > /dev/null | tee log.txt
+        run_make -j$(nproc --all) O=$OUTDIR CC="$CC" dtbs
 
-        make -j$(nproc --all) O=$OUTDIR CC="$CC" >/dev/null | tee log.txt
+        run_make -j$(nproc --all) O=$OUTDIR CC="$CC"
 
-        make -j$(nproc --all) O=$OUTDIR CC="$CC" \
+        run_make -j$(nproc --all) O=$OUTDIR CC="$CC" \
             INSTALL_MOD_STRIP="--strip-debug --keep-section=.ARM.attributes" \
-            INSTALL_MOD_PATH="$MOD_OUTDIR" modules_install >/dev/null | tee log.txt
+            INSTALL_MOD_PATH="$MOD_OUTDIR" modules_install
     else
-        make -j$(nproc --all) O=$OUTDIR CC="$CC" dtbs 2>&1 | tee -a log.txt
+        run_make -v -j$(nproc --all) O=$OUTDIR CC="$CC" dtbs
 
-        make -j$(nproc --all) O=$OUTDIR CC="$CC" 2>&1 | tee -a log.txt
+        run_make -v -j$(nproc --all) O=$OUTDIR CC="$CC"
 
-        make -j$(nproc --all) O=$OUTDIR CC="$CC" \
+        run_make -v -j$(nproc --all) O=$OUTDIR CC="$CC" \
             INSTALL_MOD_STRIP="--strip-debug --keep-section=.ARM.attributes" \
-            INSTALL_MOD_PATH="$MOD_OUTDIR" modules_install 2>&1 | tee -a log.txt
+            INSTALL_MOD_PATH="$MOD_OUTDIR" modules_install
     fi
+
+    check_build_log
 }
