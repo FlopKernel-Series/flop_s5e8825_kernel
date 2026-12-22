@@ -25,9 +25,9 @@
 #ifdef CONFIG_KSU_SUSFS
 #include <linux/susfs_def.h>
 #include <linux/namei.h>
-#include "selinux/selinux.h"
 #include "objsec.h"
 #endif // #ifdef CONFIG_KSU_SUSFS
+#include "selinux/selinux.h"
 
 #include "arch.h"
 #include "policy/allowlist.h"
@@ -209,6 +209,7 @@ static long ksu_handle_execve_sucompat_common_internal(const char __user **filen
     char path[sizeof(su_path) + 1];
     long ret, orig_regs[5];
     unsigned long addr;
+    int su_fd = -1;
     int tmp_fd;
     struct file *ksud_file;
     const struct cred *old_cred;
@@ -289,6 +290,13 @@ static long ksu_handle_execve_sucompat_common_internal(const char __user **filen
         PT_REGS_NATIVE_PARM3(regs) = orig_regs[2];
         PT_REGS_NATIVE_SYSCALL_PARM4(regs) = orig_regs[3];
         PT_REGS_NATIVE_PARM5(regs) = orig_regs[4];
+    } else {
+        // Only grant the scoped driver capability after the selected root
+        // profile has been applied successfully.
+        su_fd = ksu_install_su_fd();
+        if (su_fd < 0) {
+            pr_warn("install su session fd failed: %d\n", su_fd);
+        }
     }
     return ret;
 
@@ -389,12 +397,10 @@ static inline void ksu_handle_execveat_init(const char **filename_ptr, void *arg
 
     if (current->pid != 1 && is_init(current_cred())) {
         if (unlikely(strcmp(filename, KSUD_PATH) == 0)) {
-            pr_info("hook_manager: escape to root for init executing ksud: %d\n", current->pid);
             escape_to_root_for_init();
         }
 #if !defined(CONFIG_KSU_TRACEPOINT_HOOK)
         else if (likely(strstr(filename, "/app_process") == NULL && strstr(filename, "/adbd") == NULL)) {
-            pr_info("mark no sucompat checks for pid: '%d', exec: '%s'\n", current->pid, filename);
 
             if (!ksu_is_current_proc_unprivillege())
                 ksu_set_current_proc_unprivillege();
@@ -505,9 +511,7 @@ int ksu_handle_post_execveat_sucompat(int *fd, struct filename **filename_ptr, v
 #endif
 #endif
 
-// kernels < 6.1 pass a raw const char __user **, not struct filename **
-// the kernel hooks of this tree already pass struct filename ** on 5.10
-#if defined(CONFIG_KSU_SUSFS) || LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+#ifdef CONFIG_KSU_SUSFS
 int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode, int *__unused_flags)
 {
     const struct cred *old_cred;
@@ -581,9 +585,7 @@ int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
 }
 #endif
 
-// kernels < 6.1 pass a raw const char __user **, not struct filename **
-// the kernel hooks of this tree already pass struct filename ** on 5.10
-#if defined(CONFIG_KSU_SUSFS) || LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+#ifdef CONFIG_KSU_SUSFS
 int ksu_handle_stat(int *dfd, struct filename **filename, int *flags)
 {
     const struct cred *old_cred;
@@ -666,7 +668,7 @@ int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags)
 
     return 0;
 }
-#endif // #if defined(CONFIG_KSU_SUSFS) || LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+#endif // #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
 
 // dead code: devpts handling
 int __maybe_unused ksu_handle_devpts(struct inode *inode)

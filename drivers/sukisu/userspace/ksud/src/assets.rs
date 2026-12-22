@@ -4,6 +4,7 @@ use rust_embed::RustEmbed;
 #[cfg(target_os = "android")]
 mod android {
     use const_format::concatcp;
+    use std::path::Path;
 
     use crate::{
         android::utils::ensure_binary,
@@ -87,9 +88,16 @@ mod android {
                 // don't extract internal executables and kernel modules
                 continue;
             }
+            let path = format!("{BINARY_DIR}{file}");
+            // Asset::get() inflates the embedded file on every call (rust-embed
+            // "compression"). Skip it when the binary is already there: this runs
+            // at every boot in post-fs-data, before any module script.
+            if ignore_if_exist && Path::new(&path).exists() {
+                continue;
+            }
             let asset =
                 Asset::get(&file).ok_or_else(|| anyhow::anyhow!("asset not found: {file}"))?;
-            ensure_binary(format!("{BINARY_DIR}{file}"), &asset.data, ignore_if_exist)?;
+            ensure_binary(path, &asset.data, ignore_if_exist)?;
         }
 
         // Create resetprop -> ksud symlink (resetprop is now built into ksud)
@@ -150,7 +158,39 @@ struct Asset;
 #[folder = "bin"]
 struct Asset;
 
-pub fn list_supported_kmi() -> std::vec::Vec<std::string::String> {
+const LKM_SUFFIX: &str = "_kernelsu.ko";
+
+#[cfg(all(target_os = "android", feature = "repack-lkm"))]
+fn repacked_lkms() -> Result<Option<zip::ZipArchive<std::fs::File>>> {
+    use anyhow::Context;
+
+    // The ARMv7 build carries AArch64 modules only for devices with a 64-bit kernel.
+    #[cfg(target_arch = "arm")]
+    if !use_arm64_ko() {
+        return Ok(None);
+    }
+
+    // Open the running inode even if the manager has replaced its on-disk path.
+    let exe = std::fs::File::open("/proc/self/exe")?;
+    let archive = zip::ZipArchive::new(exe).context("Failed to open repacked LKM archive")?;
+    Ok(Some(archive))
+}
+
+pub fn list_supported_kmi() -> Result<Vec<String>> {
+    #[cfg(all(target_os = "android", feature = "repack-lkm"))]
+    if let Some(archive) = repacked_lkms()? {
+        use anyhow::Context;
+
+        let mut list = Vec::new();
+        for file in archive.file_names() {
+            let file = file.context("Failed to decode repacked LKM archive entry name")?;
+            if let Some(kmi) = file.strip_suffix(LKM_SUFFIX) {
+                list.push(kmi.to_owned());
+            }
+        }
+        return Ok(list);
+    }
+
     let mut list = Vec::new();
     let assets = <Asset as RustEmbed>::iter();
     #[cfg(all(target_arch = "arm", target_os = "android"))]
@@ -161,14 +201,25 @@ pub fn list_supported_kmi() -> std::vec::Vec<std::string::String> {
     };
     for file in assets {
         // kmi_name = "xxx_kernelsu.ko"
-        if let Some(kmi) = file.strip_suffix("_kernelsu.ko") {
+        if let Some(kmi) = file.strip_suffix(LKM_SUFFIX) {
             list.push(kmi.to_string());
         }
     }
-    list
+    Ok(list)
 }
 
 pub fn get_asset(name: &str) -> Result<std::borrow::Cow<'static, [u8]>> {
+    #[cfg(all(target_os = "android", feature = "repack-lkm"))]
+    if name.ends_with(LKM_SUFFIX)
+        && let Some(mut archive) = repacked_lkms()?
+    {
+        use std::io::Read;
+
+        let mut data = Vec::new();
+        archive.by_name(name)?.read_to_end(&mut data)?;
+        return Ok(data.into());
+    }
+
     #[cfg(all(target_arch = "arm", target_os = "android"))]
     let asset = if name.ends_with(".ko") && use_arm64_ko() {
         AssetAarch64::get(name)
