@@ -64,8 +64,8 @@
 			phandle = <0xe4>;
 		};
 
-		memory@85e00000 {
-			reg = <0x00 0x85e00000 0x00 0x100000>;
+		memory@85d00000 {
+			reg = <0x00 0x85d00000 0x00 0x200000>;
 			no-map;
 			phandle = <0xe5>;
 		};
@@ -5591,7 +5591,7 @@
 
 	__symbols__ {
 		hyp_mem = "/reserved-memory/memory@85700000";
-		xbl_mem = "/reserved-memory/memory@85e00000";
+		xbl_mem = "/reserved-memory/memory@85d00000";
 		aop_mem = "/reserved-memory/memory@85fc0000";
 		aop_cmd_db_mem = "/reserved-memory/memory@85fe0000";
 		smem_mem = "/reserved-memory/memory@86000000";
