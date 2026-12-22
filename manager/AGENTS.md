@@ -27,6 +27,36 @@ The application code is rooted at `org.bakasu.bakasu`.
 Preserve these responsibilities. Do not move code into a convenient but incorrect package merely to
 complete a change faster.
 
+### Common, Mobile and Wear modules
+
+`:common` is an Android library shared by the `:mobile` and `:wear` application modules. Both
+applications keep the same application ID, neither depends on the other, and `:common` must not
+depend on either application.
+
+* `common/src/main` holds shared data, domain, ViewModels, components, resources, AIDL and native
+  code, with no device flavors; `mobile/src/main` and `wear/src/main` hold each entry point, UI and
+  platform registrations.
+* Keep the original packages. The shared namespace is `org.bakasu.bakasu`; the application
+  namespaces are `org.bakasu.bakasu.mobile` and `org.bakasu.bakasu.wear`. Use the owning module's
+  `R`, and name components explicitly in the application manifests.
+* Inject `ManagerDevice` through Koin for form-factor behavior. Do not add device flavors or
+  application dependencies to `:common`.
+* Each `KernelSUApplication` supplies platform modules to `BaseKernelSUApplication`, which starts
+  Koin once and runs `InitializeApplicationUseCase`; each application provides `ui/MainActivity.kt`
+  and its own `di/PlatformModules.kt`. Both keep the launcher component, alternate icon alias,
+  shortcut and incoming Intent contracts. Do not restore runtime forwarding from the phone entry
+  point to a class absent from the mobile APK.
+* Wear-only sources stay in Wear: `data/file` (`WearFileRepository`, `WearFileProvider`),
+  `data/network/WearLinkRepository`, `OpenWearExternalLinkUseCase`, `WearPreferencesViewModel`,
+  `MANAGE_EXTERNAL_STORAGE` and the built-in file picker. The RFCOMM companion bridge in
+  `data/companion` stays shared, and `WearBridgeSetupActivity` and `RemoteWebUIActivity` must remain
+  available in mobile builds. Do not reintroduce Wear Compose, Navigation 3, Wear input or
+  cnwearoverlay as shared runtime dependencies.
+* Build one application with `:mobile:assembleRelease` or `:wear:assembleRelease`; run
+  `:common:lintDebug :mobile:lintDebug :wear:lintDebug` to match CI. APK outputs are under
+  `<module>/build/outputs/apk/<buildType>/`, mappings under
+  `<module>/build/outputs/mapping/<buildType>/`, and shared JNI builds belong to `:common`.
+
 ### Data layer
 
 Repository implementations belong under `org.bakasu.bakasu.data` and its subpackages. Keep
@@ -54,6 +84,13 @@ Parameterized ViewModels must use Koin parameters (`parametersOf`) at the screen
 Koin lookup out of repositories and use cases; their dependencies belong in constructors so the
 domain and data layers remain directly testable.
 
+Resolve dependencies and collect state only where they are needed. Keep feature-specific Koin
+lookups in the screen, navigation entry, or active feature that uses them. In navigation hosts
+such as Wear's `Manager.kt`, only resolve dependencies required by the host itself at startup.
+When several destinations share a ViewModel, preserve their common owner and defer the lookup
+until the feature is used. Use `koinActivityViewModel<T>()` for activity-owned ViewModels shared
+across navigation entries.
+
 ### Repository and use-case boundaries
 
 Repositories live under `org.bakasu.bakasu.data` and own persistence, platform access,
@@ -69,17 +106,27 @@ repository depend on a ViewModel or UI component, and do not move repository wor
 
 ## UI component conventions
 
-### Canonical component location
+For state-backed offsets in Compose, read the state inside the `Modifier.offset { ... }` lambda
+so changes update placement without recomposing the surrounding UI.
+
+### Canonical component locations
 
 All reusable UI components must be placed under:
 
 ```text
-org.bakasu.bakasu.ui.component
+org.bakasu.bakasu.ui.component        # shared in common/src/main, phone-only in mobile/src/main
+org.bakasu.bakasu.ui.wear.component   # Wear-only in wear/src/main
 ```
 
 Do not create parallel reusable-component packages inside individual pages, features, or view
 models. Screen-specific composables may remain close to their screen when they are truly local, but
-components intended for reuse must live in `ui.component`.
+components intended for reuse must live in the canonical package for their scope. Phone UI must not
+depend on Wear-only components and Wear UI must not depend on phone-only components; the
+`WearPhoneComponentBoundary` lint check reports these violations as errors.
+
+Wear lists use `WearList` (`ScreenScaffold` + `TransformingLazyColumn`), which applies the
+round-screen transformation and leaves items unscaled on square screens, and page bodies are built
+from `WearPageHeader`, `WearSectionHeader`, `WearChip` and `WearActionButton`.
 
 ### Dialog
 
@@ -88,12 +135,17 @@ Every custom dialog should manage by
 if you need confirmDialog, use `org.bakasu.bakasu.ui.component.Dialog#rememberConfirmDialog`,
 if you need loadingDialog, use `org.bakasu.bakasu.ui.component.Dialog#rememberLoadingDialog`
 
+Dialogs are drawn per form factor: the phone renders the Material dialog bodies above, the watch
+renders its own wearables variants (`WearNoticeDialog`, `rememberWearConfirmDialog`) and does not
+reuse the phone dialog composables. The handle API and `PackageIcon` are the approved shared pieces.
+
 ### Settings UI
 
 Use the settings component system under:
 
 ```text
-org.bakasu.bakasu.ui.component.settings
+org.bakasu.bakasu.ui.component.settings        # shared and phone settings
+org.bakasu.bakasu.ui.wear.component.settings   # Wear settings adapters
 ```
 
 Do not hand-build settings rows, dividers, switch rows, page-navigation rows, or similar settings
@@ -105,7 +157,7 @@ Use one of the standard settings layout groups:
 
 * `SegmentedColumn` — the default for ordinary settings groups whose complete content is statically
   known at compile time and cannot change because of runtime data updates.
-* `LazySegmentedColumn` — use when the group's content is driven by data that can change at runtime,
+* `lazySegmentedColumn` — use when the group's content is driven by data that can change at runtime,
   such as an updated collection, reordered items, additions, removals, or otherwise dynamic settings
   entries.
 
@@ -178,13 +230,51 @@ instead.
 
 * Keep repositories and data access in `data/`.
 * Keep presentation and Compose work in `ui/`.
-* Put reusable composables in `ui.component`, and prefer the settings component system for settings
-  surfaces.
+* Put shared and phone reusable composables in `ui.component` and Wear-only ones in
+  `ui.wear.component`, and prefer the settings component system for settings surfaces.
 * Extend the nearest existing pattern before creating a new abstraction.
 * Avoid duplicating existing widgets, shapes, or resource-access patterns.
-* Use `org.bakasu.bakasu.ui.component.HorizontalPagerWithInteraction` for every pager. Do not
-  call
-  `HorizontalPager` directly from screens; pager gesture arbitration belongs in this component.
+* Use `org.bakasu.bakasu.ui.component.HorizontalPagerWithInteraction` for every phone pager and
+  `org.bakasu.bakasu.ui.wear.component.WearHorizontalPager` for every Wear pager. Do not call
+  `HorizontalPager` directly from screens; pager gesture arbitration belongs in these components.
+
+---
+
+## Coding rules
+
+* Declare every fixed value associated with an enum entry as a member property of the enum.
+  This includes resource IDs, icons, colors, flags, and other constants. Assign values in the
+  enum constructor and use defaults for shared values. Never recreate these mappings with
+  a separate `when`, `if` chain, lookup table, or extension function.
+  Annotate translation keys with `@StringRes`, use named properties for variants such as short
+  and full messages, and resolve them with `stringResource` in Compose.
+* Always use `Build.VERSION_CODES` constants for Android SDK version checks. For example, write
+  `Build.VERSION.SDK_INT >= Build.VERSION_CODES.S`. Never hardcode an API level such as `31`.
+* After writing code, review the changes for small helper methods and functions with only one
+  call site. Inline each one at its call site and remove the unused declaration.
+* Avoid declaring numeric constants at global scope. When reviewing changes, inline any field or
+  constant used only once at its point of use and remove the declaration. Keep references to
+  platform constants such as `Build.VERSION_CODES.S` intact.
+* If a file contains only one function, method, field, property, or data class, move that
+  declaration into a related file in the same layer and delete the empty file. A class with
+  implementation code may have its own file even if it has only one member.
+* Fix the underlying cause of lint findings. Never suppress or bypass a lint check without the
+  user's explicit prior approval. This includes using `@SuppressLint`, `@Suppress`, `tools:ignore`,
+  or suppression comments, adding findings to a baseline, disabling rules, or lowering severity.
+* Do not add any new tests without the user's explicit prior approval.
+* Do not create a Kotlin `object` solely to group helper functions. If an `object` contains only
+  helpers, move them to the top level, update their call sites, and delete the `object`.
+* When a Kotlin coroutines API offers both `Duration` and legacy `Long` overloads, use the
+  `Duration` overload. For example, write `delay(500.milliseconds)` instead of `delay(500L)`.
+* Use direct references for classes accessible at compile time or owned by this project. Do not
+  use reflection or hardcoded class names to access them. For example, create the intent with
+  `Intent(this, BridgeRequestActivity::class.java)` instead of passing its name to `setClassName`.
+  If `:common` cannot access a class in `:mobile` or `:wear`, move the code that uses the class
+  into the owning application module. If shared code needs to invoke that behavior, define an
+  interface in `:common` and inject the platform implementation through Koin.
+* If a class has a `companion object`, place it on the first line inside the class body.
+* Limit code to three levels of indentation. If nesting goes deeper, refactor the code to
+  flatten the control flow, for example by using guard clauses or early returns.
 
 ---
 
@@ -201,7 +291,7 @@ For implementation tasks:
 
 1. Identify the affected layer and the nearest comparable implementation.
 2. Place new code in the canonical package for that responsibility.
-3. For settings UI, select `SegmentedColumn` or `LazySegmentedColumn` based on runtime mutability,
+3. For settings UI, select `SegmentedColumn` or `lazySegmentedColumn` based on runtime mutability,
    then use the appropriate `SettingsBaseWidget` wrapper.
 4. Add or update Android resources before wiring user-visible text into UI.
 5. Use `stringResource` for strings resolved in Compose.
@@ -216,14 +306,17 @@ For implementation tasks:
 
 Before completing a UI or settings task, verify:
 
-* Reusable components are under `org.bakasu.bakasu.ui.component`, unless it from library, if so,
-  you MUST keep the original copyright notice.
-* Settings screens use `org.bakasu.bakasu.ui.component.settings` components.
-* Static settings groups use `SegmentedColumn`; runtime-changing groups use `LazySegmentedColumn`.
+* Reusable components are under `org.bakasu.bakasu.ui.component`, with Wear-only ones under
+  `org.bakasu.bakasu.ui.wear.component`. If a component comes from a library, you MUST keep the
+  original copyright notice.
+* Settings screens use `org.bakasu.bakasu.ui.component.settings` components, or the Wear adapters in
+  `org.bakasu.bakasu.ui.wear.component.settings` on a watch.
+* Static settings groups use `SegmentedColumn`; runtime-changing groups use `lazySegmentedColumn`.
 * Standard settings rows use the relevant `SettingsBaseWidget` wrapper instead of a hand-built
   equivalent.
 * Dynamic corner-shape animation uses `AnimatedShape.kt` when applicable.
-* Every pager is rendered through `HorizontalPagerWithInteraction`.
+* Every pager is rendered through `HorizontalPagerWithInteraction` on phones and
+  `WearHorizontalPager` on Wear.
 * No user-visible string is hardcoded.
 * Compose strings use `stringResource` whenever possible.
 * Verify formatting with `./gradlew spotlessCheck` and ensure it passes before reporting completion.

@@ -20,8 +20,9 @@ int ksu_handle_stat(int *dfd, struct filename **filename, int *flags);
 #else
 int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *__unused_flags);
 int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);
-int ksu_handle_post_execve(int *fd, const char *filename, void *argv, void *envp, int *flags, int *retval);
 #endif // #ifdef CONFIG_KSU_SUSFS
+
+int ksu_handle_post_execve_common(int *fd, const char **filename, void *argv, void *envp, int *flags, int *retval);
 
 #ifdef CONFIG_KSU_TRACEPOINT_HOOK
 #include <asm/current.h>
@@ -37,13 +38,14 @@ long ksu_handle_execveat_sucompat_internal(const char __user **filename_user, in
 // false for ksu_is_current_proc_unprivillege
 // when the check of this flag executed in tracepoint, then mean we MUST be marked, or the code won't be executed
 #define ksu_is_current_proc_unprivillege() false
-#define ksu_set_current_proc_unprivillege() ksu_clear_task_tracepoint_flag_if_needed(current)
-#define ksu_clear_current_proc_unprivillege() ksu_set_task_tracepoint_flag(current)
+#define ksu_set_current_proc_unprivillege() ksu_unmark_current()
+#define ksu_clear_current_proc_unprivillege() ksu_mark_task(current, true)
 
 #elif defined(CONFIG_KSU_SUSFS) // susfs
 #include <linux/susfs_def.h>
 
 // sync with manual hook
+// #define TIF_KSU_SYSCALL_TRACEPOINT_REDIRECT 62 <-- in tp_marker.h
 #define TIF_PROC_IN_KSU_EXECVE 61
 
 #define ksu_is_current_proc_unprivillege susfs_is_current_proc_no_su

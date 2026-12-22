@@ -274,6 +274,13 @@ pub fn check_kernel_safemode() -> bool {
     cmd.in_safe_mode != 0
 }
 
+/// Checks whether the kernel requested a fastbootd rescue reboot
+pub fn check_kernel_fastbootd() -> bool {
+    let mut cmd = uapi::ksu_check_fastbootd_cmd { requested: 0 };
+    let _ = ksuctl(uapi::KSU_IOCTL_CHECK_FASTBOOTD_RUST, &raw mut cmd);
+    cmd.requested != 0
+}
+
 pub fn set_sepolicy(payload: *const u8, payload_len: u64) -> Result<i32> {
     let mut ioctl_cmd = uapi::ksu_set_sepolicy_cmd {
         data_len: payload_len,
@@ -328,6 +335,28 @@ pub fn get_sulog_fd() -> Result<RawFd> {
     let mut cmd = uapi::ksu_get_sulog_fd_cmd { flags: 0 };
     let result = ksuctl(uapi::KSU_IOCTL_GET_SULOG_FD, &raw mut cmd)?;
     Ok(result)
+}
+
+#[allow(dead_code)]
+pub fn get_uid_policy_snapshot(
+    cmd: &mut uapi::ksu_get_uid_policy_snapshot_cmd,
+    entries: &mut [uapi::ksu_uid_policy],
+) -> Result<()> {
+    cmd.entries = entries.as_mut_ptr() as u64;
+    cmd.capacity = u32::try_from(entries.len())?;
+    cmd.reserved = [0; 3];
+    ksuctl(uapi::KSU_IOCTL_GET_UID_POLICY_SNAPSHOT, cmd)?;
+    Ok(())
+}
+
+#[allow(dead_code)]
+pub fn get_uid_policy_event_fd(generation: u64) -> Result<RawFd> {
+    let mut cmd = uapi::ksu_get_uid_policy_event_fd_cmd {
+        generation,
+        flags: 0,
+        reserved: 0,
+    };
+    ksuctl(uapi::KSU_IOCTL_GET_UID_POLICY_EVENT_FD, &raw mut cmd)
 }
 
 /// Get mark status for a process (pid=0 returns total marked count)
