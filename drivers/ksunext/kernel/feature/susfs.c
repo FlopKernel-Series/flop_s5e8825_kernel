@@ -11,6 +11,7 @@
 #include "feature/susfs.h"
 #include "manager/manager_identity.h"
 #include "policy/allowlist.h"
+#include "preinit/preinit.h"
 #include "selinux/selinux.h"
 
 extern struct work_struct susfs_extra_works;
