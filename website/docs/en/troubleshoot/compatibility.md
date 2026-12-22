@@ -47,9 +47,12 @@ flowchart LR
 | `android14-6.1` | Android 14, Linux 6.1 |
 | `android15-6.6` | Android 15, Linux 6.6 |
 | `android16-6.12` | Android 16, Linux 6.12 |
-| `android17-6.18` | Android 17, Linux 6.18 |
+| `android17-6.18-kg5` | Android 17, Linux 6.18, KMI generation 5 |
+| `android17-6.18-kg6` | Android 17, Linux 6.18, KMI generation 6 |
 
 ::::
+
+Android 17 on 6.18 changed its kernel structures within one release, so it ships one build per KMI generation; `ksud` picks the matching one from the generation in the kernel version string, and only a manual KMI choice has to spell out the `-kgN` suffix.
 
 This table describes **the current repository's build assets**, not a permanent promise for every Android device. A device may still use a vendor kernel, different symbol exports, a different kernel configuration, or a modified version string.
 

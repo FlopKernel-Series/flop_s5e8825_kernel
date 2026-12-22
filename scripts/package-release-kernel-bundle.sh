@@ -34,6 +34,22 @@ package_arch() {
 package_arch aarch64 arm64
 package_arch x86_64 x86_64
 
+# ksuinit is embedded in the APK and in ksud, but the online patcher injects it
+# into the ramdisk directly, so the bundle has to carry it too.
+package_ksuinit() {
+    artifact=$1
+    output_arch=$2
+    file=$(find "$source_dir/$artifact" -name ksuinit -type f 2>/dev/null | head -n1)
+    if [ -z "$file" ]; then
+        echo "missing $artifact/ksuinit" >&2
+        exit 1
+    fi
+    cp "$file" "$stage/$output_arch/ksuinit"
+}
+
+package_ksuinit ksuinit-aarch64 arm64
+package_ksuinit ksuinit-x86_64 x86_64
+
 package_ksud() {
     artifact=$1
     output_name=$2
@@ -59,8 +75,9 @@ package_ksud ksud-x86_64-pc-windows-gnu windows-x86_64.exe
 
 for arch in arm64 x86_64; do
     kernelsu=$(find "$stage/$arch" -maxdepth 1 -name '*_kernelsu.ko' | wc -l)
-    if [ "$kernelsu" -ne 8 ]; then
-        echo "$arch has $kernelsu kernelsu.ko; expected 8" >&2
+    # One module per KMI; android17-6.18 ships one per KMI generation.
+    if [ "$kernelsu" -ne 9 ]; then
+        echo "$arch has $kernelsu kernelsu.ko; expected 9" >&2
         exit 1
     fi
 done
@@ -73,4 +90,22 @@ fi
 
 rm -f "$output"
 (cd "$stage" && python3 -m zipfile -c "$output" arm64 x86_64 ksud)
-echo "created $output"
+
+# The site patcher downloads one module at a time; the bundle is far too large
+# for that (it carries every ksud build), so publish each piece on its own.
+assets_dir=$(dirname "$output")/lkm-assets
+rm -rf "$assets_dir"
+mkdir -p "$assets_dir"
+for pair in arm64:aarch64 x86_64:x86_64; do
+    src=${pair%%:*}
+    suffix=${pair##*:}
+    for module in "$stage/$src"/*_kernelsu.ko; do
+        [ -f "$module" ] || continue
+        cp "$module" "$assets_dir/${suffix}_$(basename "$module")"
+    done
+    if [ -f "$stage/$src/ksuinit" ]; then
+        cp "$stage/$src/ksuinit" "$assets_dir/${suffix}_ksuinit"
+    fi
+done
+echo "created $output and $assets_dir"
+

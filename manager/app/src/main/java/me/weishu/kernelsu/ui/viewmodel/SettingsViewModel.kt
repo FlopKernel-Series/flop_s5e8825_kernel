@@ -2,12 +2,15 @@ package me.weishu.kernelsu.ui.viewmodel
 
 import me.weishu.kernelsu.ui.screen.builtinzygisk.FolkZygiskStore
 import me.weishu.kernelsu.ui.screen.builtinzygisk.PanelAction
+import android.content.Context
+import android.content.SharedPreferences
 import android.system.OsConstants
 import android.util.Log
 import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,8 +23,12 @@ import me.weishu.kernelsu.data.model.SuiStatus
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.FolkMountMode
 import me.weishu.kernelsu.data.model.HomeLayoutStyle
+import me.weishu.kernelsu.data.model.HomeBadge
 import me.weishu.kernelsu.data.model.LayoutVariant
 import me.weishu.kernelsu.data.model.SupportLinksStyle
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.data.repository.KEY_CHECK_PATCH_UPDATE
+import me.weishu.kernelsu.data.repository.SETTINGS_PREFS
 import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.data.susfs.SusfsRepository
@@ -33,18 +40,57 @@ class SettingsViewModel(
     private val repo: SettingsRepository = SettingsRepositoryImpl(),
 ) : ViewModel() {
 
+    private val prefs = ksuApp.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key in observedSettingKeys) {
+            _uiState.update(::readObservedSettings)
+        }
+    }
     private var refreshGeneration = 0
+    private var refreshJob: Job? = null
     private var initialized = false
 
     init {
+        prefs.registerOnSharedPreferenceChangeListener(settingsListener)
+        _uiState.update(::readObservedSettings)
         viewModelScope.launch {
             FolkZygiskStore.state.collect { snapshot ->
                 _uiState.update { it.copy(folkZygiskStatus = snapshot.status, folkZygiskReadError = snapshot.readError,
                     isFolkZygiskLoading = snapshot.checked == null, isFolkZygiskWriting = snapshot.busy) }
             }
         }
+    }
+
+    override fun onCleared() {
+        prefs.unregisterOnSharedPreferenceChangeListener(settingsListener)
+    }
+
+    private fun readObservedSettings(state: SettingsUiState): SettingsUiState = state.copy(
+        checkPatchUpdate = repo.checkPatchUpdate,
+        themeMode = repo.themeMode,
+        keyColor = repo.keyColor,
+        homeLayoutStyle = repo.homeLayoutStyle,
+        statsTopLayout = repo.statsTopLayout,
+        listWorkingCardModeHidden = repo.listWorkingCardModeHidden,
+        uiSkin = repo.uiSkin,
+        colorStyle = repo.colorStyle,
+        colorSpec = repo.colorSpec,
+    )
+
+    private companion object {
+        val observedSettingKeys = setOf(
+            KEY_CHECK_PATCH_UPDATE,
+            "color_mode",
+            "key_color",
+            "home_layout_style",
+            "stats_top_layout",
+            "list_working_card_mode_hidden",
+            "ui_skin",
+            "color_style",
+            "color_spec",
+        )
     }
 
     fun ensureLoaded() {
@@ -57,33 +103,37 @@ class SettingsViewModel(
         if (_uiState.value.isFolkZygiskWriting || _uiState.value.isKernelUmountWriting) return
         val generation = ++refreshGeneration
         _uiState.update { it.copy(isFolkMountLoading = true) }
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val checkUpdate = repo.checkUpdate
             val checkModuleUpdate = repo.checkModuleUpdate
-            val themeMode = repo.themeMode
-            val keyColor = repo.keyColor
+            val githubMirror = repo.githubMirror
             val enablePredictiveBack = repo.enablePredictiveBack
             val enableNavigationBadge = repo.enableNavigationBadge
             val pageScale = repo.pageScale
             val moduleDescriptionMaxLines = repo.moduleDescriptionMaxLines
             val enableWebDebugging = repo.enableWebDebugging
-            val homeLayoutStyle = repo.homeLayoutStyle
-            val statsTopLayout = repo.statsTopLayout
-            val listWorkingCardModeHidden = repo.listWorkingCardModeHidden
             val supportLinksStyle = repo.supportLinksStyle
             val supportLinksCustomTitle = repo.supportLinksCustomTitle
             val supportLinksCustomSubtitle = repo.supportLinksCustomSubtitle
             val supportLinksCustomUrl = repo.supportLinksCustomUrl
             val themeStoreMode = repo.themeStoreMode
             val layoutVariant = repo.layoutVariant
-            val colorStyle = repo.colorStyle
-            val colorSpec = repo.colorSpec
             val isLkmMode = repo.isLkmMode()
 
             val folkMountJob = async { repo.getFolkMountStatus() }
             val nomountJob = async { repo.getNomountStatus() }
             launch { FolkZygiskStore.refresh() }
             val suiJob = async { repo.getSuiStatus() }
+            val susfsJob = async {
+                try {
+                    SusfsRepository().status().detected
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    false
+                }
+            }
 
             // Async loading for natives/features
             val suCompatStatus = repo.getSuCompatStatus()
@@ -134,14 +184,7 @@ class SettingsViewModel(
             val nomountResult = nomountJob.await()
             val suiResult = suiJob.await()
 
-            // The home card's SUSFS row switch only makes sense when the kernel reports SUSFS.
-            val susfsDetected = try {
-                SusfsRepository().status().detected
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                false
-            }
+            val susfsDetected = susfsJob.await()
 
             if (generation != refreshGeneration) return@launch
             val suiManagement = if (suiResult.getOrNull()?.state == SuiStatus.STATE_ENABLED) {
@@ -149,20 +192,19 @@ class SettingsViewModel(
             } else {
                 null
             }
+            if (generation != refreshGeneration) return@launch
             _uiState.update {
                 it.copy(
                     checkUpdate = checkUpdate,
                     checkModuleUpdate = checkModuleUpdate,
-                    themeMode = themeMode,
-                    keyColor = keyColor,
+                    githubMirror = githubMirror,
                     enablePredictiveBack = enablePredictiveBack,
                     enableNavigationBadge = enableNavigationBadge,
                     pageScale = pageScale,
                     moduleDescriptionMaxLines = moduleDescriptionMaxLines,
                     enableWebDebugging = enableWebDebugging,
-                    homeLayoutStyle = homeLayoutStyle,
-                    statsTopLayout = statsTopLayout,
-                    listWorkingCardModeHidden = listWorkingCardModeHidden,
+                    homeBadge = repo.homeBadge,
+                    homeBadgeText = repo.homeBadgeText,
                     supportLinksStyle = supportLinksStyle,
                     supportLinksCustomTitle = supportLinksCustomTitle,
                     supportLinksCustomSubtitle = supportLinksCustomSubtitle,
@@ -178,8 +220,6 @@ class SettingsViewModel(
                     hookTypeAvailable = hookTypeAvailable,
                     kernelFullVersionAvailable = kernelFullVersionAvailable,
                     susfsDetected = susfsDetected,
-                    colorStyle = colorStyle,
-                    colorSpec = colorSpec,
                     suCompatStatus = suCompatStatus,
                     suCompatMode = suCompatMode,
                     isSuEnabled = isSuEnabled,
@@ -294,9 +334,18 @@ class SettingsViewModel(
         _uiState.update { it.copy(checkUpdate = enabled) }
     }
 
+    fun setCheckPatchUpdate(enabled: Boolean) {
+        repo.checkPatchUpdate = enabled
+    }
+
     fun setCheckModuleUpdate(enabled: Boolean) {
         repo.checkModuleUpdate = enabled
         _uiState.update { it.copy(checkModuleUpdate = enabled) }
+    }
+
+    fun setGithubMirror(enabled: Boolean) {
+        repo.githubMirror = enabled
+        _uiState.update { it.copy(githubMirror = enabled) }
     }
 
     fun setThemeMode(mode: Int) {
@@ -369,6 +418,11 @@ class SettingsViewModel(
         _uiState.update { it.copy(listWorkingCardModeHidden = hidden) }
     }
 
+    fun setHomeBadge(badge: HomeBadge, customText: String) {
+        repo.setHomeBadge(badge, customText)
+        _uiState.update { it.copy(homeBadge = badge, homeBadgeText = repo.homeBadgeText) }
+    }
+
     fun setSupportLinksStyle(style: String) {
         val normalized = SupportLinksStyle.fromValue(style)
         repo.supportLinksStyle = normalized
@@ -399,6 +453,12 @@ class SettingsViewModel(
         val normalized = LayoutVariant.fromValue(variant)
         repo.layoutVariant = normalized
         _uiState.update { it.copy(layoutVariant = normalized) }
+    }
+
+    fun setUiSkin(skin: String) {
+        val normalized = UiSkin.fromValue(skin)
+        repo.uiSkin = normalized
+        _uiState.update { it.copy(uiSkin = normalized) }
     }
 
     fun setHideHomeFingerprint(hidden: Boolean) {

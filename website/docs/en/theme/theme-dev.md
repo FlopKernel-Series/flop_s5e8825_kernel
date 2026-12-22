@@ -115,6 +115,7 @@ The export dialog requires a non-empty name and lets you choose phone or tablet.
   "colorStyle": "TONAL_SPOT",
   "colorContrast": "STANDARD",
   "homeLayoutStyle": "focus",
+  "uiStyle": "native",
   "statsTopLayout": "list",
   "isListWorkingCardModeHidden": false
 }
@@ -250,6 +251,8 @@ flowchart TD
     E --> J["layout.focus + four child card images"]
     F --> K["layout.dashboard.hero"]
 ```
+
+When the layout field is missing, the import uses GridUI (`kernelsu`). `uiStyle` selects the interface skin: `native` for COUI, `material` for Material; a missing or unrecognised value follows the current Manager default (Material).
 
 ## Validation and Compatibility
 

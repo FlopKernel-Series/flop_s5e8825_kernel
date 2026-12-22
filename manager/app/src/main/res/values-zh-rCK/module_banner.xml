@@ -43,6 +43,8 @@
     <string name="module_banner_reset">恢复原样</string>
 
     <string name="api_marketplace_title">API 菜市场</string>
+    <string name="api_marketplace_search_hint">翻找接口</string>
+    <string name="api_marketplace_no_matches">没这道接口</string>
     <string name="api_marketplace_subtitle">共享招牌 API</string>
     <string name="api_marketplace_empty">眼下啥也没有</string>
     <string name="api_marketplace_error">菜市场没打开</string>

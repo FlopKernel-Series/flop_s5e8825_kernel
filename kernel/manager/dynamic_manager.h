@@ -26,7 +26,7 @@ bool ksu_is_preset_manager_uid(uid_t uid);
 u32 ksu_dynamic_manager_get_apps(struct ksu_dynamic_manager_app *apps, u32 max_count, u32 *total_count);
 
 /* Record a scanned APK candidate. */
-void ksu_dynamic_manager_note_scanned(uid_t appid, const struct apk_sign_match *match);
+void ksu_dynamic_manager_note_scanned(uid_t appid, const char *package, const struct apk_sign_match *match);
 
 /* Replace the trusted signature list; sets *need_rescan when a rescan helps. */
 int ksu_dynamic_manager_set(const struct ksu_dynamic_manager_sign *signs, u32 count, bool *need_rescan);
@@ -41,7 +41,8 @@ int ksu_dynamic_manager_set_grants(const uid_t *appids, u32 count);
 /* Is (size, hash) in the user-managed trusted signature list? */
 bool ksu_dynamic_manager_is_trusted_sign(u32 size, const char *hash);
 
-/* Reported versionCode for a trusted dynamic manager appid, if known. */
-bool ksu_dynamic_manager_version_code(uid_t appid, u32 *out);
+void ksu_dynamic_manager_prune(bool (*exists)(uid_t, char *, void *), void *data);
+int ksu_dynamic_manager_compat(struct ksu_dynamic_manager_compat_cmd *cmd);
+bool ksu_dynamic_manager_version(uid_t uid, struct ksu_dynamic_manager_compat *out);
 
 #endif /* __KSU_H_DYNAMIC_MANAGER */

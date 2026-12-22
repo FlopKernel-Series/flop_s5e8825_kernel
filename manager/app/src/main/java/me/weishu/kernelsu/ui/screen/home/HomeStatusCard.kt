@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
@@ -24,6 +25,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.itos.coui.button.Button as CouiButton
+import com.itos.coui.button.CouiButtonDefaults
+import com.itos.coui.button.CouiButtonStyle
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.material.FolkButton
 import me.weishu.kernelsu.ui.component.material.LocalWallpaperSupportingColor
@@ -38,10 +42,11 @@ import me.weishu.kernelsu.ui.theme.FolkType
 @Composable
 internal fun statusStateTexts(state: HomeUiState): List<Pair<String, String>> {
     if (state.ksuVersion == null) return emptyList()
+    val badgeOverride = rememberHomeThemeSettings().badgeOverride
     return buildList {
         val workingMode = workingModeLabel(state)
         if (workingMode.isNotEmpty()) {
-            add(stringResource(R.string.home_running_mode) to workingMode)
+            add(stringResource(R.string.home_running_mode) to (badgeOverride ?: workingMode))
         }
         if (state.isSafeMode) {
             add(stringResource(R.string.safe_mode) to stringResource(R.string.home_state_on))
@@ -78,6 +83,15 @@ internal fun StatusInstallButton(
     modifier: Modifier = Modifier,
     label: String = stringResource(R.string.install),
 ) {
+    if (isCouiHomeSkin()) {
+        CouiButton(
+            text = label,
+            onClick = onClick,
+            modifier = modifier,
+            style = CouiButtonStyle.Primary,
+        )
+        return
+    }
     FolkButton(
         onClick = onClick,
         modifier = modifier,
@@ -93,6 +107,17 @@ internal fun StatusJailbreakButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (isCouiHomeSkin()) {
+        CouiButton(
+            text = stringResource(R.string.home_jailbreak),
+            onClick = onClick,
+            modifier = modifier,
+            style = CouiButtonStyle.Secondary,
+            colors = CouiButtonDefaults.secondaryColors()
+                .copy(content = MaterialTheme.colorScheme.error),
+        )
+        return
+    }
     FolkButton(
         onClick = onClick,
         modifier = modifier,
@@ -137,23 +162,11 @@ internal fun StatusCard(
         notInstalled -> stringResource(R.string.home_click_to_install)
         else -> stringResource(R.string.home_unsupported_reason)
     }
-    val workingMode = if (ksuActive) {
-        when (state.lkmMode) {
-            null -> ""
-            true -> "LKM"
-            else -> "Built-In"
-        }
-    } else ""
-
-    val hideMode = rememberHomeThemeSettings().listWorkingCardModeHidden
-    val statusTrailing: (@Composable () -> Unit)? = if (ksuActive && workingMode.isNotEmpty() && !hideMode) {
-        {
-            StatusTag(
-                label = workingMode,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                backgroundColor = MaterialTheme.colorScheme.primary
-            )
-        }
+    val themeSettings = rememberHomeThemeSettings()
+    val badge = workingModeLabel(state).takeIf { it.isNotEmpty() && !themeSettings.listWorkingCardModeHidden }
+        ?.let { themeSettings.badgeOverride ?: it }
+    val statusTrailing: (@Composable () -> Unit)? = if (badge != null) {
+        { HomeModeBadge(badge) }
     } else if (notInstalled && state.isSELinuxPermissive) {
         {
             StatusJailbreakButton(onClick = actions.onJailbreakClick)
@@ -174,10 +187,14 @@ internal fun StatusCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(if (isCouiHomeSkin()) 20.dp else 24.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(statusIcon, contentDescription = statusTitle)
+            Icon(
+                statusIcon,
+                contentDescription = statusTitle,
+                modifier = Modifier.size(if (isCouiHomeSkin()) 28.dp else 24.dp),
+            )
             Spacer(Modifier.width(20.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

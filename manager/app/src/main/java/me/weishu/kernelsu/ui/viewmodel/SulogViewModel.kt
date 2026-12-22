@@ -85,7 +85,7 @@ class SulogViewModel(
                     preferredFilePath != null -> files.firstOrNull { it.path == preferredFilePath } ?: files.first()
                     else -> files.first()
                 }
-                val logLines = selectedFile?.let { readSulogFile(it.path) }.orEmpty()
+                val logLines = selectedFile?.let { readSulogFile(it.name) }.orEmpty()
                 val entries = parseSulogLines(logLines)
                 val currentState = _uiState.value
                 currentCoroutineContext().ensureActive()

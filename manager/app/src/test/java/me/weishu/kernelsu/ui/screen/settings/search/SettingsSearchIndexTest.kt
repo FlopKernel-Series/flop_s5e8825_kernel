@@ -82,4 +82,12 @@ class SettingsSearchIndexTest {
         assertFalse(entry.available(SettingsUiState(hookTypeAvailable = false)))
         assertTrue(entry.available(SettingsUiState(hookTypeAvailable = true)))
     }
+
+    @Test
+    fun `custom unmount paths are searchable only when the master switch is on`() {
+        val entry = settingsSearchIndex.single { it.id == "function.umount_paths" }
+        assertFalse(entry.available(SettingsUiState(kernelUmountValue = null)))
+        assertFalse(entry.available(SettingsUiState(kernelUmountValue = 0L)))
+        assertTrue(entry.available(SettingsUiState(kernelUmountValue = 1L)))
+    }
 }

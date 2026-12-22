@@ -33,6 +33,10 @@
     <string name="susfs_uname">تزييف uname</string>
     <string name="susfs_cmdline">تزييف cmdline / bootconfig</string>
     <string name="susfs_add_rule">إضافة قاعدة</string>
+    <string name="susfs_app_path_add">إضافة مسارات التطبيقات</string>
+    <string name="susfs_app_path_hint">إخفاء أدلة البيانات الخارجية</string>
+    <string name="susfs_app_path_selected">تم تحديد %1$d تطبيقًا</string>
+    <string name="susfs_app_path_scope">يضيف مسارات /sdcard و/data/media ضمن Android/data لكل تطبيق محدد.</string>
     <string name="susfs_batch_add">إضافة قواعد متعددة</string>
     <string name="susfs_batch_hint">أدخل مسارًا مطلقًا واحدًا في كل سطر. يتم حفظ الملفات معًا بعد مرور كل سطر بعملية التحقق من الصحة.</string>
     <string name="susfs_batch_redirect_hint">أدخل مصدرًا واحدًا -&gt; زوج الوجهة في كل سطر. يستخدم كل زوج نطاق إعادة التوجيه المحدد.</string>

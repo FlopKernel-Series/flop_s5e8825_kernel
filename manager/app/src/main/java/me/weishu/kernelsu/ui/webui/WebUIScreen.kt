@@ -32,6 +32,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 
 @Composable
 fun rememberFileLauncher(webUIState: WebUIState): ActivityResultLauncher<Intent> {
@@ -125,7 +127,11 @@ fun WebUIScreen(webUIState: WebUIState) {
         }
     }
 
-    HandleWebUIEventMaterial(webUIState, fileLauncher)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        HandleWebUIEventCoui(webUIState, fileLauncher)
+    } else {
+        HandleWebUIEventMaterial(webUIState, fileLauncher)
+    }
 
     HandleWebViewLifecycle(webUIState)
     HandleConfigurationChanges(webUIState)

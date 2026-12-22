@@ -10,6 +10,9 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
+import me.weishu.kernelsu.ui.component.coui.CouiSnackBarHost
 
 @Composable
 fun SnackBarHost(
@@ -17,6 +20,10 @@ fun SnackBarHost(
     hostState: SnackbarHostState,
     snackBar: @Composable (SnackbarData) -> Unit = { Snackbar(it) },
 ) {
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        CouiSnackBarHost(modifier = modifier, hostState = hostState)
+        return
+    }
     val state = rememberSwipeToDismissBoxState()
     SwipeToDismissBox(
         state = state,

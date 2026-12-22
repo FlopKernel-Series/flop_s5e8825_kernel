@@ -13,7 +13,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.net.toUri
+import com.itos.coui.dialog.CouiDialogAction
+import com.itos.coui.dialog.CouiDialogDefaults
+import com.itos.coui.dialog.Dialog as CouiDialog
+import com.itos.coui.menu.rememberCouiWindowBackdrop
+import com.itos.coui.textfield.UnderlinedTextField
+import com.itos.coui.theme.CouiTheme
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.material.ExpressiveDialog
 import me.weishu.kernelsu.ui.component.material.FolkTextButton
 
@@ -23,7 +31,52 @@ fun DownloadDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DownloadDialogMaterial(show, onConfirm, onDismiss)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        DownloadDialogCoui(show, onConfirm, onDismiss)
+    } else {
+        DownloadDialogMaterial(show, onConfirm, onDismiss)
+    }
+}
+
+@Composable
+private fun DownloadDialogCoui(
+    show: Boolean,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (!show) return
+
+    var url by remember { mutableStateOf("") }
+    val backdrop = rememberCouiWindowBackdrop()
+    CouiDialog(
+        visible = true,
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.download_dialog_title),
+        confirmAction = CouiDialogAction(
+            text = stringResource(android.R.string.ok),
+            onClick = { onConfirm(url.trim()) },
+            enabled = isValidUrl(url.trim()),
+        ),
+        dismissAction = CouiDialogAction(
+            text = stringResource(android.R.string.cancel),
+            onClick = onDismiss,
+        ),
+        backdrop = backdrop,
+        material = if (backdrop != null && CouiDialogDefaults.isMaterialSupported()) {
+            CouiDialogDefaults.material(CouiTheme.isDark)
+        } else {
+            null
+        },
+    ) {
+        UnderlinedTextField(
+            value = url,
+            onValueChange = { url = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = stringResource(R.string.download_dialog_msg),
+            clearable = false,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        )
+    }
 }
 
 @Composable

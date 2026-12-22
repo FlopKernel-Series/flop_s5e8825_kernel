@@ -67,6 +67,10 @@ bool set_avc_spoof_enabled(bool enabled);
 
 bool get_allow_list(struct ksu_new_get_allow_list_cmd *);
 
+int get_uid_policy_snapshot(struct ksu_get_uid_policy_snapshot_cmd *cmd);
+
+int get_uid_policy_event_fd(uint64_t generation);
+
 // Fetch the kernel-tracked dynamic-manager candidates (preset + user-claimed).
 // Writes at most max_count entries into apps, returns the number written and
 // stores the total tracked count in *total_count (may be null).

@@ -23,7 +23,7 @@ copyright:
 
 ::: warning
 
-这类故障发生在内核或启动镜像层面，下面的音量键安全模式可能没有机会运行。应先恢复匹配的原厂启动分区，而不是反复重启同一个镜像。
+这类故障发生在内核或启动镜像层面，下面的音量键手势可能没有机会运行。应先恢复匹配的原厂启动分区，而不是反复重启同一个镜像。
 
 :::
 
@@ -43,7 +43,9 @@ copyright:
 
 FinaSU 内置了一套启动早期安全模式：检测到触发条件后，会禁用普通模块和受管内核模块，并跳过模块脚本、Folk Mount、FolkZygisk 和 Sui 等启动流程。
 
-### 音量键救砖
+启动早期还有一组按键手势：音量减键三次进入安全模式，音量上键三次请求重启进入 Fastbootd。两者共用同一个早期监听窗口。
+
+### 音量减键：进入安全模式
 
 在设备开始启动、屏幕刚亮起时，尽快执行 3 次“按下音量减键后松开”。FinaSU 会在启动早期统计按键次数，达到 3 次后启用安全模式。
 
@@ -58,6 +60,34 @@ FinaSU 内置了一套启动早期安全模式：检测到触发条件后，会�
 ::: tip
 
 如果延迟加载（越狱）模式没有采集到启动阶段的音量键，不能依靠这套音量键流程进入安全模式。
+
+:::
+
+### 音量上键：请求 Fastbootd
+
+在设备开始启动、屏幕刚亮起时，连续执行 3 次“按下音量上键后松开”。内核只负责计数，真正的重启请求由 `ksud` 在 `post-fs-data` 阶段发出：它读到这个标记后通过 `sys.powerctl` 请 Android `init` 重启进入 Fastbootd，不会执行本次启动的模块脚本。
+
+::: important 生效条件
+
+- 系统必须能走到 `post-fs-data`，也就是 `/data` 已挂载且能执行 `ksud`。内核更早崩溃、`/data` 挂载失败或 `ksud` 不可执行时，按键只会计数，不会真的重启进 Fastbootd。
+- 内核与 `ksud` 都必须包含该能力。内核没有对应命令时，FinaSU 按“没有请求”处理，不会影响正常启动。
+- 设备必须启用动态分区（`ro.boot.dynamic_partitions`）。未启用的设备会跳过该流程并继续正常启动。
+- 与安全模式共用同一个早期监听窗口：任一方向先累计到 3 次就会停止监听，因此一次启动只能用其中一种手势。
+- 延迟加载（越狱）模式没有注册启动早期输入监听，这套手势不可用。
+
+:::
+
+写入 `sys.powerctl` 失败时只记录日志，继续正常启动。
+
+::: danger Fastbootd 不是 Bootloader Fastboot
+
+Fastbootd 是运行在 Recovery 一侧的用户态 Fastboot，主要处理 `super` 内的逻辑分区，例如 `system`、`vendor`、`product`。刷写 `boot`、`init_boot` 这类物理分区仍要进入 Bootloader Fastboot。分不清当前处于哪一侧时，先执行：
+
+```sh
+fastboot getvar is-userspace
+```
+
+返回 `yes` 表示当前是 Fastbootd；返回 `no` 或提示未知变量时仍是 Bootloader Fastboot。
 
 :::
 
@@ -89,7 +119,7 @@ FinaSU 内置了一套启动早期安全模式：检测到触发条件后，会�
 
 ### Fastboot
 
-如果设备可以进入 Fastboot，先连接电脑并确认设备可见：
+如果设备可以进入 Fastboot，先连接电脑并确认设备可见。音量上键进入的是 Fastbootd（用户态），恢复启动分区前仍要回到 Bootloader Fastboot：
 
 ```sh
 fastboot devices

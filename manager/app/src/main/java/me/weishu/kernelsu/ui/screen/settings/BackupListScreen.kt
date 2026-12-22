@@ -37,6 +37,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.backup.BackupKind
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.material.ExpressiveDialog
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.SegmentedColumn
@@ -76,6 +78,16 @@ fun BackupListScreen() {
         }
         Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
         viewModel.clearNotice()
+    }
+
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        BackupListScreenCoui(
+            state = state,
+            onBack = { navigator.pop() },
+            onRestore = viewModel::restore,
+            onDelete = viewModel::delete,
+        )
+        return
     }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
@@ -168,19 +180,19 @@ fun BackupListScreen() {
     }
 }
 
-private fun kindLabel(kind: BackupKind): Int = when (kind) {
+internal fun kindLabel(kind: BackupKind): Int = when (kind) {
     BackupKind.MODULE -> R.string.backup_modules
     BackupKind.ALLOWLIST -> R.string.backup_allowlist
     BackupKind.BOOT -> R.string.backup_partitions
 }
 
 /** Builds the secondary line of a row: the backend and the artifact size. */
-private fun supportingText(item: BackupListItem): String {
+internal fun supportingText(item: BackupListItem): String {
     val target = if (item.target == BackupTarget.WEBDAV) "WebDAV" else "Local"
     return "$target · ${formatBytes(item.sizeBytes)}"
 }
 
-private fun formatBytes(bytes: Long): String = when {
+internal fun formatBytes(bytes: Long): String = when {
     bytes >= 1L shl 30 -> "%.1f GiB".format(bytes.toDouble() / (1L shl 30))
     bytes >= 1L shl 20 -> "%.1f MiB".format(bytes.toDouble() / (1L shl 20))
     bytes >= 1L shl 10 -> "%.1f KiB".format(bytes.toDouble() / (1L shl 10))

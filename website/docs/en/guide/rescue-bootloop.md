@@ -23,7 +23,7 @@ If the device will not boot after flashing a boot partition image patched by Fin
 
 ::: warning
 
-This kind of failure happens at the kernel or boot image level, and the volume key safe mode below may never get a chance to run. Restore the matching stock boot partition first instead of rebooting the same image over and over.
+This kind of failure happens at the kernel or boot image level, and the volume key gestures below may never get a chance to run. Restore the matching stock boot partition first instead of rebooting the same image over and over.
 
 :::
 
@@ -43,7 +43,9 @@ If the device starts a boot loop after installing or updating a module, try Fina
 
 FinaSU includes an early-boot safe mode: once the trigger condition is detected, it disables regular modules and managed kernel modules and skips the module scripts, Folk Mount, FolkZygisk and Sui startup flows.
 
-### Volume Key Rescue
+Early boot also accepts a pair of key gestures: volume down three times enters safe mode, volume up three times asks for a reboot into Fastbootd. Both share the same early listening window.
+
+### Volume Down: Enter Safe Mode
 
 When the device starts booting and the screen has just lit up, press and release the volume down key 3 times as quickly as you can. FinaSU counts key presses early in boot and enables safe mode once the count reaches 3.
 
@@ -58,6 +60,34 @@ Safe mode writes a disable marker for all regular modules and managed kernel mod
 ::: tip
 
 If late load (jailbreak) mode did not collect the volume keys during boot, you cannot rely on this volume key flow to enter safe mode.
+
+:::
+
+### Volume Up: Request Fastbootd
+
+When the device starts booting and the screen has just lit up, press and release the volume up key 3 times in a row. The kernel only counts the presses; the actual reboot request is sent by `ksud` at the `post-fs-data` stage: it reads the flag and asks Android `init` through `sys.powerctl` to reboot into Fastbootd, so the module scripts of this boot do not run.
+
+::: important Requirements
+
+- The system must reach `post-fs-data`, meaning `/data` is mounted and `ksud` can run. If the kernel crashes earlier, `/data` fails to mount or `ksud` cannot execute, the presses are only counted and the device does not reboot into Fastbootd.
+- Both the kernel and `ksud` must carry this capability. When the kernel has no such command, FinaSU treats it as no request and boot continues normally.
+- Dynamic partitions (`ro.boot.dynamic_partitions`) must be enabled. Devices without them skip this flow and continue a normal boot.
+- It shares the same early listening window as safe mode: whichever direction reaches 3 first stops the listener, so only one gesture works per boot.
+- Late load (jailbreak) mode does not register the early input listener, so this gesture is unavailable there.
+
+:::
+
+If writing `sys.powerctl` fails, FinaSU only logs it and continues a normal boot.
+
+::: danger Fastbootd is not Bootloader Fastboot
+
+Fastbootd is the userspace Fastboot that runs on the Recovery side and mainly handles the logical partitions inside `super`, such as `system`, `vendor` and `product`. Flashing physical partitions such as `boot` and `init_boot` still requires Bootloader Fastboot. When you are unsure which side you are on, run:
+
+```sh
+fastboot getvar is-userspace
+```
+
+`yes` means Fastbootd; `no` or an unknown-variable error means Bootloader Fastboot.
 
 :::
 
@@ -89,7 +119,7 @@ If the device has a vendor Recovery and the vendor officially supports a full OT
 
 ### Fastboot
 
-If the device can enter Fastboot, connect it to a computer and confirm it is visible:
+If the device can enter Fastboot, connect it to a computer and confirm it is visible. The volume up gesture lands in Fastbootd (userspace), so return to Bootloader Fastboot before restoring a boot partition:
 
 ```sh
 fastboot devices

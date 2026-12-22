@@ -41,6 +41,10 @@ class MainActivityViewModel(
         mainPageState.updateSelectedPage(page)
     }
 
+    fun setUiSkin(skin: String) {
+        settingRepo.uiSkin = skin
+    }
+
     private fun readUiState(): MainActivityUiState {
         return MainActivityUiState(
             appSettings = ThemeController.getAppSettings(),
@@ -53,6 +57,7 @@ class MainActivityViewModel(
             supportLinksCustomSubtitle = settingRepo.supportLinksCustomSubtitle,
             supportLinksCustomUrl = settingRepo.supportLinksCustomUrl,
             layoutVariant = settingRepo.layoutVariant,
+            uiSkin = settingRepo.uiSkin,
         )
     }
 
@@ -76,6 +81,7 @@ class MainActivityViewModel(
             "support_links_custom_subtitle",
             "support_links_custom_url",
             "layout_variant",
+            "ui_skin",
         )
     }
 }

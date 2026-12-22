@@ -33,6 +33,10 @@
     <string name="susfs_uname">伪装 uname</string>
     <string name="susfs_cmdline">伪装 cmdline / bootconfig</string>
     <string name="susfs_add_rule">添条规矩</string>
+    <string name="susfs_app_path_add">加应用路子</string>
+    <string name="susfs_app_path_hint">藏起应用的外部数据柜子</string>
+    <string name="susfs_app_path_selected">已挑 %1$d 个应用</string>
+    <string name="susfs_app_path_scope">给每个应用添上 /sdcard 和 /data/media 底下的 Android/data 路子。</string>
     <string name="susfs_batch_add">批量添加规矩嘞</string>
     <string name="susfs_batch_hint">每行输入一个绝对路子；所有行校验通过后一次性收好嘞。</string>
     <string name="susfs_batch_redirect_hint">每行输入一对“源路子 -&gt; 目标路子”，所有规矩使用所选重定向范围嘞。</string>

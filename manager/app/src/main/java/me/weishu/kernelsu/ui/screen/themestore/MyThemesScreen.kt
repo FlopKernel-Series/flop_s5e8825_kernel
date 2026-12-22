@@ -7,20 +7,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -41,11 +37,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.LayoutVariant
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.themestore.LocalTheme
+import me.weishu.kernelsu.ui.LocalLayoutVariant
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
+import me.weishu.kernelsu.ui.component.material.FolkAlertDialog
 import me.weishu.kernelsu.ui.component.material.SearchAppBar
 import me.weishu.kernelsu.ui.component.material.SnackBarHost
 import me.weishu.kernelsu.ui.component.material.TopBarBackButton
+import me.weishu.kernelsu.ui.component.material.rememberSearchAppBarScrollBehavior
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.theme.FolkType
 import me.weishu.kernelsu.ui.viewmodel.ThemeStoreViewModel
@@ -63,6 +65,8 @@ fun MyThemesScreen() {
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
     val pullToRefreshState = rememberPullToRefreshState()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val m3eLayout = LocalLayoutVariant.current == LayoutVariant.M3E
+    val searchBarScrollBehavior = rememberSearchAppBarScrollBehavior(scrollBehavior)
     val gridState = rememberLazyStaggeredGridState()
 
     val appliedMessage = stringResource(R.string.theme_store_applied)
@@ -72,6 +76,15 @@ fun MyThemesScreen() {
             "$applyFailedMessage: ${result.exceptionOrNull()?.message.orEmpty()}") }
     }
 
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        MyThemesCoui(
+            viewModel = viewModel,
+            snackbarHostState = snackbarHostState,
+            onApplyTheme = { theme -> requestImport(Uri.fromFile(File(theme.localPath))) },
+        )
+        return
+    }
+
     var selectedTheme by remember { mutableStateOf<LocalTheme?>(null) }
     var deleteTheme by remember { mutableStateOf<LocalTheme?>(null) }
 
@@ -79,12 +92,15 @@ fun MyThemesScreen() {
         topBar = {
             SearchAppBar(
                 snackbarHostState = snackbarHostState,
+                largeTitle = m3eLayout,
+                topSearch = !m3eLayout,
+                collapsibleSearch = m3eLayout,
+                searchPlaceholder = stringResource(R.string.my_themes_search_hint),
                 title = { Text(stringResource(R.string.my_themes_title)) },
                 searchText = viewModel.localSearchQuery,
                 onSearchTextChange = viewModel::onLocalSearchQueryChange,
                 onClearClick = { viewModel.onLocalSearchQueryChange("") },
-                scrollBehavior = scrollBehavior,
-                topSearch = true,
+                scrollBehavior = if (m3eLayout) searchBarScrollBehavior else null,
                 navigationIcon = { TopBarBackButton(onClick = { navigator.pop() }) },
                 searchContent = { bottomPadding, _ ->
                     MyThemeResults(
@@ -132,9 +148,13 @@ fun MyThemesScreen() {
                     MyThemeResults(
                         themes = viewModel.filteredLocalThemes,
                         contentPadding = PaddingValues(16.dp),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                        modifier = if (m3eLayout) {
+                            Modifier
+                                .fillMaxSize()
+                                .nestedScroll(searchBarScrollBehavior.nestedScrollConnection)
+                        } else {
+                            Modifier.fillMaxSize()
+                        },
                         gridState = gridState,
                         onSelect = { selectedTheme = it },
                         onDelete = { deleteTheme = it },
@@ -146,34 +166,34 @@ fun MyThemesScreen() {
 
     val detail = selectedTheme
     if (detail != null) {
-        AlertDialog(
+        FolkAlertDialog(
+            title = detail.name,
             onDismissRequest = { selectedTheme = null },
-            title = { Text(detail.name) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.theme_store_author, detail.author), style = FolkType.Summary)
+            confirmText = stringResource(R.string.theme_store_apply),
+            onConfirm = {
+                scope.launch {
+                    requestImport(Uri.fromFile(File(detail.localPath)))
+                }
+                selectedTheme = null
+            },
+            dismissText = stringResource(R.string.theme_store_cancel),
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.theme_store_author, detail.author),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     if (detail.version.isNotBlank()) {
-                        Text(stringResource(R.string.theme_store_version, detail.version), style = FolkType.Caption)
-                    }
-                    if (detail.description.isNotBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(detail.description, style = FolkType.Summary)
+                        Text(
+                            text = stringResource(R.string.theme_store_version, detail.version),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    scope.launch {
-                        requestImport(Uri.fromFile(File(detail.localPath)))
-                    }
-                    selectedTheme = null
-                }) {
-                    Text(stringResource(R.string.theme_store_apply))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { selectedTheme = null }) {
-                    Text(stringResource(R.string.theme_store_cancel))
+                if (detail.description.isNotBlank()) {
+                    Text(detail.description, style = MaterialTheme.typography.bodyMedium)
                 }
             },
         )
@@ -181,23 +201,17 @@ fun MyThemesScreen() {
 
     val toDelete = deleteTheme
     if (toDelete != null) {
-        AlertDialog(
+        FolkAlertDialog(
+            title = stringResource(R.string.my_themes_delete_title),
             onDismissRequest = { deleteTheme = null },
-            title = { Text(stringResource(R.string.my_themes_delete_title)) },
-            text = { Text(stringResource(R.string.my_themes_delete_message, toDelete.name)) },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.deleteTheme(toDelete)
-                    deleteTheme = null
-                }) {
-                    Text(stringResource(R.string.my_themes_delete))
-                }
+            message = stringResource(R.string.my_themes_delete_message, toDelete.name),
+            confirmText = stringResource(R.string.my_themes_delete),
+            onConfirm = {
+                viewModel.deleteTheme(toDelete)
+                deleteTheme = null
             },
-            dismissButton = {
-                TextButton(onClick = { deleteTheme = null }) {
-                    Text(stringResource(R.string.theme_store_cancel))
-                }
-            },
+            destructive = true,
+            dismissText = stringResource(R.string.theme_store_cancel),
         )
     }
 }

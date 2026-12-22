@@ -27,7 +27,7 @@ cd "$REPO_ROOT"
 # all-KMI support, or widen KMIS here.
 KMIS="${KMIS:-android15-6.6}"
 ABIS="${ABIS:-arm64-v8a}"
-DDK_RELEASE="${DDK_RELEASE:-20260828}"       # .github/workflows/ddk-lkm.yml default
+DDK_RELEASE="${DDK_RELEASE:-20261202}"       # .github/workflows/ddk-lkm.yml default
 ANDROID_API_LEVEL="${ANDROID_API_LEVEL:-26}" # same as .github/scripts/setup-rust-build.sh
 KSUD_BUILD_TYPE="${KSUD_BUILD_TYPE:-release}"
 APP_BUILD_TYPE="${APP_BUILD_TYPE:-release}"
@@ -331,7 +331,8 @@ build_ksuinit() {
 
         src="target/$triple/$KSUD_BUILD_TYPE/ksuinit"
         [[ -f "$src" ]] || die "ksuinit not found at $src"
-        file "$src" | grep -q "statically linked" || die "ksuinit is not statically linked: $(file -b "$src")"
+        kind="$(file -b "$src")"
+        [[ $kind == *"statically linked"* ]] || die "ksuinit is not statically linked: $kind"
         bindir="$(abi_to_bindir "$abi")"
         mkdir -p "userspace/ksud/bin/$bindir"
         cp "$src" "userspace/ksud/bin/$bindir/ksuinit"
@@ -408,9 +409,10 @@ steps:
   all      lkm -> nomount -> sui -> ksuinit -> ksud -> apk -> repack
 
 environment overrides:
-  KMIS=android15-6.6        kernel modules to build
+  KMIS=android15-6.6        kernel modules to build (android17-6.18 ships as
+                            android17-6.18-kg5 / -kg6)
   ABIS=arm64-v8a            ABIs for ksud + repack
-  DDK_RELEASE=20260828      DDK image release tag
+  DDK_RELEASE=20261202      DDK image release tag
   ANDROID_API_LEVEL=26      cargo-ndk api level
   KSUD_BUILD_TYPE=release   cargo profile (release/debug)
   APP_BUILD_TYPE=release    gradle build type (release/debug)

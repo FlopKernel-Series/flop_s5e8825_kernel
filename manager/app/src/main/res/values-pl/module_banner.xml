@@ -43,6 +43,8 @@
     <string name="module_banner_reset">Resetuj</string>
 
     <string name="api_marketplace_title">Sklep z API</string>
+    <string name="api_marketplace_search_hint">Szukaj interfejsów API</string>
+    <string name="api_marketplace_no_matches">Brak pasujących interfejsów API</string>
     <string name="api_marketplace_subtitle">Współdzielone API banerów</string>
     <string name="api_marketplace_empty">Na razie nic tu nie ma</string>
     <string name="api_marketplace_error">Nie udało się wczytać sklepu</string>

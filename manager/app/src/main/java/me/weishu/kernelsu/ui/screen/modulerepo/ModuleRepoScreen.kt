@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.screen.flash.FlashIt
@@ -40,7 +42,11 @@ fun ModuleRepoScreen() {
         },
     )
 
-    ModuleRepoScreenMaterial(uiState, actions)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        ModuleRepoScreenCoui(uiState, actions)
+    } else {
+        ModuleRepoScreenMaterial(uiState, actions)
+    }
 }
 
 @Composable
@@ -54,5 +60,9 @@ fun ModuleRepoDetailScreen(module: StoreModuleArg) {
         onInstallModule = { uri -> navigator.push(Route.Flash(FlashIt.FlashModules(listOf(uri)))) },
     )
 
-    ModuleRepoDetailScreenMaterial(module, actions)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        ModuleRepoDetailScreenCoui(module, actions)
+    } else {
+        ModuleRepoDetailScreenMaterial(module, actions)
+    }
 }

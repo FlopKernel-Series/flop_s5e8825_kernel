@@ -43,6 +43,8 @@
     <string name="module_banner_reset">Reset</string>
 
     <string name="api_marketplace_title">API marketplace</string>
+    <string name="api_marketplace_search_hint">Search APIs</string>
+    <string name="api_marketplace_no_matches">No matching APIs</string>
     <string name="api_marketplace_subtitle">Shared banner APIs</string>
     <string name="api_marketplace_empty">Nothing available right now</string>
     <string name="api_marketplace_error">Failed to load the marketplace</string>

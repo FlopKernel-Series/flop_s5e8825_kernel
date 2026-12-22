@@ -106,6 +106,25 @@ object KsuCli {
 
     fun dynamicManagerGrantsSupported(): Boolean = grantsSupported
 
+    suspend fun dynamicCompat(uid: Int, update: JSONObject? = null): JSONObject? = withContext(Dispatchers.IO) {
+        check(CapabilityRepository.currentPrivileged()) { "Permission denied" }
+        val stdout = ArrayList<String>()
+        val stderr = ArrayList<String>()
+        val args = update?.let { " ${it.toString().shellQuote()}" }.orEmpty()
+        val result = awaitRootShell().newJob()
+            .add("${getKsuDaemonPath()} dynamic compat $uid$args")
+            .to(stdout, stderr)
+            .exec()
+        if (!result.isSuccess) {
+            val reason = stderr.joinToString("\n")
+            if (update == null && ("E0001:" in reason || "unrecognized subcommand 'compat'" in reason)) {
+                return@withContext null
+            }
+            error(reason.ifBlank { "ksud: ${result.code}" })
+        }
+        JSONObject(stdout.joinToString("\n"))
+    }
+
     suspend fun getDynamicManagerSignatureForUid(uid: Int): DynamicManagerSignature? =
         withContext(Dispatchers.IO) {
             if (!CapabilityRepository.currentPrivileged()) {

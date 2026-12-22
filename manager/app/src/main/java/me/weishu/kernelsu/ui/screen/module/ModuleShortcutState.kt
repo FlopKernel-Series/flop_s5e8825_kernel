@@ -181,16 +181,17 @@ fun rememberModuleShortcutState(
         )
     }
 
-    LaunchedEffect(state.iconUri) {
+    val defaultIcon = remember(context) { Shortcut.defaultIconBitmap(context).asImageBitmap() }
+    LaunchedEffect(state.iconUri, defaultIcon) {
         val uri = state.iconUri
         if (uri.isNullOrBlank()) {
-            state.previewIcon = null
+            state.previewIcon = defaultIcon
             return@LaunchedEffect
         }
         val bitmap = withContext(Dispatchers.IO) {
             Shortcut.loadShortcutBitmap(context, uri)
         }
-        state.previewIcon = bitmap?.asImageBitmap()
+        state.previewIcon = bitmap?.asImageBitmap() ?: defaultIcon
     }
 
     LaunchedEffect(state.moduleId, state.selectedType) {

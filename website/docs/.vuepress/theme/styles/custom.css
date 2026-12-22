@@ -8,33 +8,33 @@
    -------------------------------------------------------------------------- */
 :root {
   /* M3e Primary Tonal Palette (Light) */
-  --vp-c-brand-1: #6f6244;
-  --vp-c-brand-2: #8e7e57;
-  --vp-c-brand-3: #bfb28c;
-  --vp-c-brand-soft: rgba(111, 98, 68, 0.12);
-  --vp-c-brand-subtle: rgba(111, 98, 68, 0.05);
+  --vp-c-brand-1: #a82060;
+  --vp-c-brand-2: #c43a79;
+  --vp-c-brand-3: #f2a9c2;
+  --vp-c-brand-soft: rgba(168, 32, 96, 0.12);
+  --vp-c-brand-subtle: rgba(168, 32, 96, 0.05);
 
   /* M3e Surface Container Hierarchy (Light) */
-  --vp-c-bg: #fffdf8;
-  --vp-c-bg-alt: #f7f5ed;
+  --vp-c-bg: #fffbfc;
+  --vp-c-bg-alt: #faf3f6;
   --vp-c-bg-elv: #ffffff;
-  --vp-c-bg-soft: #f0ece0;
+  --vp-c-bg-soft: #f4e8ed;
 
   /* M3e Surface Outlines & Dividers */
-  --vp-c-gutter: rgba(111, 98, 68, 0.08);
-  --vp-c-border: rgba(111, 98, 68, 0.14);
-  --vp-c-divider: rgba(111, 98, 68, 0.06);
+  --vp-c-gutter: rgba(168, 32, 96, 0.08);
+  --vp-c-border: rgba(168, 32, 96, 0.14);
+  --vp-c-divider: rgba(168, 32, 96, 0.06);
 
   /* M3e Text Hierarchy */
-  --vp-c-text-1: #1f1d16;
-  --vp-c-text-2: #4b463a;
-  --vp-c-text-3: #787264;
+  --vp-c-text-1: #211a20;
+  --vp-c-text-2: #4f4249;
+  --vp-c-text-3: #7b6c74;
 
   /* M3e Expressive Shadows & Ambient Glows */
   --vp-shadow-1: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.02);
-  --vp-shadow-2: 0 4px 12px -2px rgba(111, 98, 68, 0.08), 0 2px 6px -2px rgba(0, 0, 0, 0.03);
-  --vp-shadow-3: 0 12px 24px -4px rgba(111, 98, 68, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.04);
-  --vp-shadow-hover: 0 14px 30px -4px rgba(111, 98, 68, 0.22), 0 4px 10px -2px rgba(0, 0, 0, 0.04);
+  --vp-shadow-2: 0 4px 12px -2px rgba(168, 32, 96, 0.08), 0 2px 6px -2px rgba(0, 0, 0, 0.03);
+  --vp-shadow-3: 0 12px 24px -4px rgba(168, 32, 96, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.04);
+  --vp-shadow-hover: 0 14px 30px -4px rgba(168, 32, 96, 0.22), 0 4px 10px -2px rgba(0, 0, 0, 0.04);
 
   /* M3e Motion Curves */
   --vp-m3-ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -43,10 +43,10 @@
 
   /* Home Hero Aesthetics */
   --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(135deg, #6f6244 10%, #8e7e57 50%, #bfb28c 100%);
+  --vp-home-hero-name-background: linear-gradient(135deg, #a82060 10%, #c43a79 50%, #f2a9c2 100%);
   --vp-home-hero-tagline: var(--vp-c-text-2);
   --vp-home-hero-text: var(--vp-c-text-1);
-  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(111, 98, 68, 0.24) 0%, rgba(191, 178, 140, 0.1) 60%, transparent 80%);
+  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(168, 32, 96, 0.24) 0%, rgba(242, 169, 194, 0.1) 60%, transparent 80%);
   --vp-home-hero-image-filter: blur(48px);
 }
 
@@ -54,38 +54,38 @@
    2. Dark Mode M3e Palette
    -------------------------------------------------------------------------- */
 [data-theme="dark"] {
-  /* M3e Primary Tonal Palette (Dark Khaki) */
-  --vp-c-brand-1: #dccfae;
-  --vp-c-brand-2: #bbac83;
-  --vp-c-brand-3: #f2e9d2;
-  --vp-c-brand-soft: rgba(220, 207, 174, 0.16);
-  --vp-c-brand-subtle: rgba(220, 207, 174, 0.07);
+  /* M3e Primary Tonal Palette (Dark Rose) */
+  --vp-c-brand-1: #ffb3cb;
+  --vp-c-brand-2: #e56b9c;
+  --vp-c-brand-3: #ffdde7;
+  --vp-c-brand-soft: rgba(255, 179, 203, 0.16);
+  --vp-c-brand-subtle: rgba(255, 179, 203, 0.07);
 
   /* M3e Surface Container Hierarchy (Dark) */
-  --vp-c-bg: #14130d;
-  --vp-c-bg-alt: #1b1a13;
-  --vp-c-bg-elv: #22201a;
-  --vp-c-bg-soft: #2b2921;
+  --vp-c-bg: #131116;
+  --vp-c-bg-alt: #1a181e;
+  --vp-c-bg-elv: #221f27;
+  --vp-c-bg-soft: #2b2730;
 
   /* M3e Surface Outlines (Dark) */
-  --vp-c-gutter: rgba(220, 207, 174, 0.08);
-  --vp-c-border: rgba(220, 207, 174, 0.14);
-  --vp-c-divider: rgba(220, 207, 174, 0.06);
+  --vp-c-gutter: rgba(255, 179, 203, 0.08);
+  --vp-c-border: rgba(255, 179, 203, 0.14);
+  --vp-c-divider: rgba(255, 179, 203, 0.06);
 
   /* M3e Text Hierarchy (Dark) */
-  --vp-c-text-1: #f6f3e9;
-  --vp-c-text-2: #cdc7b8;
-  --vp-c-text-3: #948e80;
+  --vp-c-text-1: #f7f2f4;
+  --vp-c-text-2: #d2c7cd;
+  --vp-c-text-3: #998d95;
 
   /* M3e Shadows (Dark) */
   --vp-shadow-1: 0 1px 4px 0 rgba(0, 0, 0, 0.35);
   --vp-shadow-2: 0 6px 14px -2px rgba(0, 0, 0, 0.45);
   --vp-shadow-3: 0 16px 28px -4px rgba(0, 0, 0, 0.6);
-  --vp-shadow-hover: 0 16px 36px -6px rgba(220, 207, 174, 0.25), 0 6px 14px -4px rgba(0, 0, 0, 0.45);
+  --vp-shadow-hover: 0 16px 36px -6px rgba(255, 179, 203, 0.25), 0 6px 14px -4px rgba(0, 0, 0, 0.45);
 
   /* Home Hero (Dark) */
-  --vp-home-hero-name-background: linear-gradient(135deg, #dccfae 15%, #bbac83 55%, #f2e9d2 100%);
-  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(220, 207, 174, 0.28) 0%, rgba(187, 172, 131, 0.12) 60%, transparent 80%);
+  --vp-home-hero-name-background: linear-gradient(135deg, #ffb3cb 15%, #e56b9c 55%, #ffdde7 100%);
+  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(255, 179, 203, 0.28) 0%, rgba(229, 107, 156, 0.12) 60%, transparent 80%);
 }
 
 /* --------------------------------------------------------------------------
@@ -115,7 +115,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 [data-theme="dark"] .vp-navbar {
-  background-color: rgba(20, 19, 13, 0.86) !important;
+  background-color: rgba(19, 17, 22, 0.86) !important;
 }
 
 .vp-nav-screen {
@@ -125,7 +125,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 [data-theme="dark"] .vp-nav-screen {
-  background-color: rgba(20, 19, 13, 0.96) !important;
+  background-color: rgba(19, 17, 22, 0.96) !important;
 }
 
 .vp-nav-link {
@@ -242,22 +242,22 @@ h1, h2, h3, h4, h5, h6 {
   background: linear-gradient(135deg, var(--vp-c-brand-1) 0%, var(--vp-c-brand-2) 100%) !important;
   color: #ffffff !important;
   border: none !important;
-  box-shadow: 0 4px 14px -2px rgba(111, 98, 68, 0.35) !important;
+  box-shadow: 0 4px 14px -2px rgba(168, 32, 96, 0.35) !important;
 }
 
 .vp-button.brand:hover {
   transform: translateY(-2px) !important;
-  box-shadow: 0 8px 20px -3px rgba(111, 98, 68, 0.45) !important;
+  box-shadow: 0 8px 20px -3px rgba(168, 32, 96, 0.45) !important;
 }
 
 [data-theme="dark"] .vp-button.brand {
-  background: linear-gradient(135deg, #dccfae 0%, #bbac83 100%) !important;
-  color: #14130d !important;
-  box-shadow: 0 4px 16px -2px rgba(220, 207, 174, 0.4) !important;
+  background: linear-gradient(135deg, #ffb3cb 0%, #e56b9c 100%) !important;
+  color: #1b1018 !important;
+  box-shadow: 0 4px 16px -2px rgba(255, 179, 203, 0.4) !important;
 }
 
 [data-theme="dark"] .vp-button.brand:hover {
-  box-shadow: 0 8px 24px -3px rgba(220, 207, 174, 0.55) !important;
+  box-shadow: 0 8px 24px -3px rgba(255, 179, 203, 0.55) !important;
 }
 
 .vp-button.alt {
@@ -318,7 +318,7 @@ h1, h2, h3, h4, h5, h6 {
 .vp-home-feature:hover {
   background-color: var(--vp-c-bg-elv) !important;
   border-color: var(--vp-c-brand-2) !important;
-  box-shadow: 0 8px 24px -4px rgba(111, 98, 68, 0.15) !important;
+  box-shadow: 0 8px 24px -4px rgba(168, 32, 96, 0.15) !important;
   transform: translateY(-3px) !important;
 }
 
@@ -330,9 +330,9 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 [data-theme="dark"] .vp-home-feature:hover {
-  background-color: rgba(220, 207, 174, 0.06) !important;
-  border-color: rgba(220, 207, 174, 0.35) !important;
-  box-shadow: 0 8px 28px -4px rgba(0, 0, 0, 0.5), 0 0 16px -2px rgba(220, 207, 174, 0.18) !important;
+  background-color: rgba(255, 179, 203, 0.06) !important;
+  border-color: rgba(255, 179, 203, 0.35) !important;
+  box-shadow: 0 8px 28px -4px rgba(0, 0, 0, 0.5), 0 0 16px -2px rgba(255, 179, 203, 0.18) !important;
   transform: translateY(-3px) !important;
 }
 
@@ -384,26 +384,26 @@ mark {
   background-size: initial !important;
   animation: none !important;
   display: inline;
-  background-color: rgba(111, 98, 68, 0.12) !important;
+  background-color: rgba(168, 32, 96, 0.12) !important;
   color: inherit !important;
   padding: 1px 6px !important;
   border-radius: 6px !important;
   font-weight: 600 !important;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  border: 1px solid rgba(111, 98, 68, 0.18);
+  border: 1px solid rgba(168, 32, 96, 0.18);
   transition: background-color 0.2s var(--vp-m3-ease-standard);
 }
 
 [data-theme="dark"] mark {
-  background-color: rgba(220, 207, 174, 0.16) !important;
-  color: #f6f3e9 !important;
-  border: 1px solid rgba(220, 207, 174, 0.28);
+  background-color: rgba(255, 179, 203, 0.16) !important;
+  color: #f7f2f4 !important;
+  border: 1px solid rgba(255, 179, 203, 0.28);
 }
 
 mark.secondary {
-  background-color: rgba(142, 126, 87, 0.14) !important;
-  border-color: rgba(142, 126, 87, 0.25);
+  background-color: rgba(196, 58, 121, 0.14) !important;
+  border-color: rgba(196, 58, 121, 0.25);
 }
 
 mark.tip {

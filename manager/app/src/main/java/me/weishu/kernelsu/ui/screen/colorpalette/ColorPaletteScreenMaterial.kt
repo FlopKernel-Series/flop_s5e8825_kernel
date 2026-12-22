@@ -173,8 +173,8 @@ fun ColorPaletteScreenMaterial(
             item {
                 SegmentedColumn(
                     modifier = ThemeGroupModifier,
-                    content = listOf(
-                        {
+                    content = buildList {
+                        add {
                             SegmentedItemContainer {
                                 ThemeModeRow(
                                     activeMode = activeMode,
@@ -185,8 +185,8 @@ fun ColorPaletteScreenMaterial(
                                     }
                                 )
                             }
-                        },
-                        {
+                        }
+                        add {
                             SegmentedItemContainer {
                                 KeyColorPicker(
                                     currentKeyColor = currentKeyColor,
@@ -202,8 +202,8 @@ fun ColorPaletteScreenMaterial(
                                     }
                                 )
                             }
-                        },
-                        {
+                        }
+                        add {
                             SegmentedItemContainer {
                                 ColorSpecRow(
                                     selected = colorSpec,
@@ -213,8 +213,8 @@ fun ColorPaletteScreenMaterial(
                                     }
                                 )
                             }
-                        },
-                        {
+                        }
+                        add {
                             SegmentedItemContainer {
                                 ColorStyleRow(
                                     selected = colorStyle,
@@ -224,8 +224,8 @@ fun ColorPaletteScreenMaterial(
                                     }
                                 )
                             }
-                        },
-                    ),
+                        }
+                    },
                 )
             }
 

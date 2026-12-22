@@ -3,6 +3,11 @@ package me.weishu.kernelsu.ui.component
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.weishu.kernelsu.wallpaper.WallpaperManager
+import me.weishu.kernelsu.wallpaper.surface.SurfaceRegistry
 import me.weishu.kernelsu.wallpaper.surface.SurfaceId
 import me.weishu.kernelsu.wallpaper.surface.surfaceAspect
 
@@ -22,10 +27,16 @@ fun SurfaceImagePickerHost(
     onPicked: (SurfaceId, Uri) -> Unit,
 ) {
     val id = request
+    val context = LocalContext.current
     ImageCropPickerHost(
         trigger = id?.value,
         aspect = remember(id) { id?.let { surfaceAspect(it) } ?: 1f },
         onDismissRequest = onDismissRequest,
         onPicked = { uri -> id?.let { onPicked(it, uri) } },
+        useOriginal = if (id == SurfaceRegistry.GRID_WORK_CARD) ({ uri ->
+            withContext(Dispatchers.IO) {
+                WallpaperManager.resolveExtension(context, uri) == ".gif"
+            }
+        }) else null,
     )
 }

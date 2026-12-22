@@ -2,6 +2,7 @@ package me.weishu.kernelsu.ui.component.module
 
 import android.os.Build
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
@@ -12,12 +13,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.ui.theme.ContinuousCornerShape
-import me.weishu.kernelsu.ui.component.material.FolkWallpaperSurface
-import me.weishu.kernelsu.wallpaper.WallpaperSurfaceRole
 
-val LocalInsideSplicedGroup = compositionLocalOf { false }
+val LocalSplicedGroupShape = compositionLocalOf<Shape?> { null }
 
 private val CornerRadius = 16.dp
 private val ConnectionRadius = 5.dp
@@ -59,16 +59,13 @@ fun <T> LazyListScope.splicedLazyColumnGroup(
             bottomEnd = currentBottomRadius,
             bottomStart = currentBottomRadius,
         )
-        FolkWallpaperSurface(
-            role = WallpaperSurfaceRole.Group,
+        Box(
             modifier = Modifier
                 .then(if (animatePlacement) Modifier.animateItem() else Modifier)
                 .padding(horizontal = 16.dp)
                 .padding(top = if (isFirst) 0.dp else 2.dp),
-            shape = shape,
-            fallbackColor = MaterialTheme.colorScheme.surfaceBright,
         ) {
-            CompositionLocalProvider(LocalInsideSplicedGroup provides true) {
+            CompositionLocalProvider(LocalSplicedGroupShape provides shape) {
                 itemContent(index, item)
             }
         }

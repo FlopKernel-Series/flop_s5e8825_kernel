@@ -726,6 +726,9 @@ enum NomountUid {
 
 #[derive(clap::Subcommand, Debug)]
 enum Dynamic {
+    /// Read or replace the version overrides for an authorized app
+    Compat { uid: u32, update: Option<String> },
+
     /// Print an APK's v2 signature without applying it
     GetSign {
         /// APK file path
@@ -1277,6 +1280,9 @@ pub fn run() -> Result<()> {
             Dynamic::SetHash { size, hash } => crate::dynamic_manager::set_hash(&size, &hash),
             Dynamic::SetApk { apk, version_code } => {
                 crate::dynamic_manager::set_apk(&apk, version_code)
+            }
+            Dynamic::Compat { uid, update } => {
+                crate::dynamic_manager::compat(uid, update.as_deref())
             }
             Dynamic::SetUid { uid } => crate::dynamic_manager::set_uid(uid),
             Dynamic::Grant { uid } => crate::dynamic_manager::grant(uid),

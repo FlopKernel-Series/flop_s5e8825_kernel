@@ -11,6 +11,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -298,7 +300,11 @@ fun rememberLoadingDialog(): LoadingDialogHandle {
     val visible = remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
-    LoadingDialogMaterial(visible)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        LoadingDialogCoui(visible)
+    } else {
+        LoadingDialogMaterial(visible)
+    }
 
     return remember {
         LoadingDialogHandleImpl(visible, coroutineScope)
@@ -322,12 +328,17 @@ private fun rememberConfirmDialog(visuals: ConfirmDialogVisuals, callback: Confi
         }
     )
 
-    ConfirmDialogMaterial(
-        handle.visuals,
-        confirm = { coroutineScope.launch { resultChannel.send(ConfirmResult.Confirmed) } },
-        dismiss = { coroutineScope.launch { resultChannel.send(ConfirmResult.Canceled) } },
-        showDialog = visible
-    )
+    val confirm: () -> Unit = {
+        coroutineScope.launch { resultChannel.send(ConfirmResult.Confirmed) }
+    }
+    val dismiss: () -> Unit = {
+        coroutineScope.launch { resultChannel.send(ConfirmResult.Canceled) }
+    }
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        ConfirmDialogCoui(handle.visuals, confirm, dismiss, visible)
+    } else {
+        ConfirmDialogMaterial(handle.visuals, confirm, dismiss, visible)
+    }
 
     return handle
 }

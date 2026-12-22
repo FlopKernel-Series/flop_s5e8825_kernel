@@ -33,6 +33,10 @@
     <string name="susfs_uname">uname を偽装</string>
     <string name="susfs_cmdline">cmdline / bootconfig を偽装</string>
     <string name="susfs_add_rule">ルールを追加</string>
+    <string name="susfs_app_path_add">アプリのパスを追加</string>
+    <string name="susfs_app_path_hint">外部データディレクトリを隠す</string>
+    <string name="susfs_app_path_selected">%1$d 個のアプリを選択中</string>
+    <string name="susfs_app_path_scope">選択したアプリごとに、/sdcard と /data/media 配下の Android/data パスを追加します。</string>
     <string name="susfs_batch_add">複数のルールを追加する</string>
     <string name="susfs_batch_hint">1 行に 1 つの絶対パスを入力します。ファイルは、すべての行が検証に合格した後に一緒に保存されます。</string>
     <string name="susfs_batch_redirect_hint">1 行に送信元 -&gt; 宛先のペアを 1 つ入力します。すべてのペアは、選択されたリダイレクト スコープを使用します。</string>

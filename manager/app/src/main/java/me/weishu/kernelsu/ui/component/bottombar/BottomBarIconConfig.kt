@@ -9,14 +9,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import me.weishu.kernelsu.ksuApp
+import java.io.DataInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 
 /**
  * Custom icon overrides for the bottom navigation destinations.
  *
  * Each destination keeps at most one picked image, copied into internal storage
- * (`filesDir/nav_icon_<Dest>.png`) so it survives restarts and can be bundled into a `.fpt`
+ * so it survives restarts and can be bundled into a `.fpt`
  * theme package. When custom icons are disabled — or a destination has no icon — the default
  * Material vector is used.
  *
@@ -56,8 +58,12 @@ object BottomBarIconConfig {
 
     fun hasCustomIcon(destinationName: String): Boolean = getCustomIconUri(destinationName) != null
 
-    fun iconFile(destinationName: String): File =
-        File(ksuApp.filesDir, "nav_icon_$destinationName.png")
+    fun iconFile(destinationName: String): File? = getCustomIconUri(destinationName)
+        ?.let(Uri::parse)?.takeIf { it.scheme == "file" }?.path?.let(::File)?.takeIf { it.isFile }
+
+    internal fun isGif(uri: Uri): Boolean = runCatching {
+        ksuApp.contentResolver.openInputStream(uri)?.use { it.hasGifHeader() } == true
+    }.getOrDefault(false)
 
     /**
      * Decode [uriString] into a square icon bitmap (center-cropped, downscaled to [targetSize]).
@@ -88,23 +94,58 @@ object BottomBarIconConfig {
 
     /** Copy [sourceUri] into internal storage and mark it as the icon for [destinationName]. */
     fun saveCustomIcon(context: Context, destinationName: String, sourceUri: Uri): Boolean {
-        return try {
-            val bitmap = loadIconBitmap(sourceUri.toString()) ?: return false
-            val target = iconFile(destinationName)
-            target.parentFile?.mkdirs()
-            FileOutputStream(target).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        val gif = isGif(sourceUri)
+        return storeIcon(context, destinationName, gif) { temp ->
+            if (gif) {
+                context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            total += read
+                            if (total > MAX_NAV_GIF_BYTES) return@storeIcon false
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                } ?: return@storeIcon false
+                decodeNavGif(Uri.fromFile(temp)) != null
+            } else {
+                val bitmap = loadIconBitmap(sourceUri.toString()) ?: return@storeIcon false
+                FileOutputStream(temp).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
-            setCustomIconUri(destinationName, Uri.fromFile(target).toString())
-            true
-        } catch (_: Throwable) {
-            false
         }
     }
 
+    internal fun importIcon(context: Context, destinationName: String, source: File) {
+        val uri = Uri.fromFile(source)
+        val gif = isGif(uri)
+        if (gif && (source.length() > MAX_NAV_GIF_BYTES || decodeNavGif(uri) == null)) return
+        check(storeIcon(context, destinationName, gif) { temp ->
+            source.copyTo(temp, overwrite = true)
+            true
+        }) { "Could not store navigation icon" }
+    }
+
+    private fun storeIcon(context: Context, destinationName: String, gif: Boolean, write: (File) -> Boolean): Boolean =
+        runCatching {
+            val extension = if (gif) "gif" else "png"
+            val target = File(context.filesDir, "nav_icon_$destinationName.$extension")
+            val temp = File.createTempFile("nav-icon-", ".tmp", context.filesDir)
+            try {
+                if (!write(temp) || !temp.renameTo(target)) return false
+                setCustomIconUri(destinationName, Uri.fromFile(target).toString())
+                File(context.filesDir, "nav_icon_$destinationName.${if (gif) "png" else "gif"}").delete()
+                true
+            } finally {
+                temp.delete()
+            }
+        }.getOrDefault(false)
+
     fun clearCustomIcon(destinationName: String) {
         setCustomIconUri(destinationName, null)
-        iconFile(destinationName).takeIf { it.exists() }?.delete()
+        deleteIconFiles(destinationName)
     }
 
     fun resetAll() {
@@ -113,9 +154,14 @@ object BottomBarIconConfig {
             putBoolean(ENABLED_KEY, false)
         }
         BottomBarDestination.entries.forEach { dest ->
-            iconFile(dest.name).takeIf { it.exists() }?.delete()
+            deleteIconFiles(dest.name)
         }
         notifyChanged()
+    }
+
+    private fun deleteIconFiles(destinationName: String) {
+        File(ksuApp.filesDir, "nav_icon_$destinationName.png").delete()
+        File(ksuApp.filesDir, "nav_icon_$destinationName.gif").delete()
     }
 
     private fun sampleSizeFor(width: Int, height: Int, target: Int): Int {
@@ -140,4 +186,13 @@ object BottomBarIconConfig {
             Bitmap.createScaledBitmap(cropped, size, size, true)
         }
     }
+}
+
+internal const val MAX_NAV_GIF_BYTES = 8 * 1024 * 1024
+
+private fun InputStream.hasGifHeader(): Boolean {
+    val bytes = ByteArray(6)
+    DataInputStream(this).readFully(bytes)
+    val header = bytes.decodeToString()
+    return header == "GIF87a" || header == "GIF89a"
 }

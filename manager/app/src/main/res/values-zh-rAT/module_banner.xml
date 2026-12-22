@@ -43,6 +43,8 @@
     <string name="module_banner_reset">归元</string>
 
     <string name="api_marketplace_title">API 圣殿</string>
+    <string name="api_marketplace_search_hint">搜寻接口</string>
+    <string name="api_marketplace_no_matches">未见相符之接口</string>
     <string name="api_marketplace_subtitle">共享圣旗 API</string>
     <string name="api_marketplace_empty">此刻空无一物</string>
     <string name="api_marketplace_error">圣殿未能显现</string>

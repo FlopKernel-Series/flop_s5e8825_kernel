@@ -42,7 +42,6 @@ private val NavKey.wallpaperPage: Int?
         Route.ColorPalette,
         Route.Wallpaper,
         Route.WallpaperGallery,
-        Route.Font,
         Route.ThemeStore,
         Route.MyThemes,
         Route.ApiMarketplace,

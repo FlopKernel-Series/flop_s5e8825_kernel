@@ -90,6 +90,17 @@ class HomeUiStateTest {
     }
 
     @Test
+    fun `disabling patch update checks hides only the optional kernel update`() {
+        val disabled = state(RootShellStatus.Ready).copy(
+            currentManagerVersionCode = 32751,
+            checkPatchUpdate = false,
+        )
+        assertFalse(disabled.showLkmUpdate)
+        assertFalse(disabled.showKernelUpdateAction)
+        assertTrue(disabled.copy(requiresNewKernel = true).showKernelUpdateAction)
+    }
+
+    @Test
     fun `UAPI mismatch chooses the required component`() {
         val ready = state(RootShellStatus.Ready)
         val kernelUpdate = ready.copy(requiresNewKernel = true, kernelUAPIVersion = 4)

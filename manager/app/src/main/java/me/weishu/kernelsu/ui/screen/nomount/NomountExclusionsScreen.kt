@@ -62,7 +62,9 @@ import java.text.Collator
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.LayoutVariant
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.ui.LocalLayoutVariant
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.AppIconImage
 import me.weishu.kernelsu.ui.component.EmptyState
 import me.weishu.kernelsu.ui.component.dialog.ConfirmResult
@@ -86,6 +88,12 @@ import me.weishu.kernelsu.ui.viewmodel.NomountViewModel
 fun NomountExclusionsScreen() {
     val viewModel = viewModel<NomountViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        NomountExclusionsCoui(state = state, viewModel = viewModel)
+        return
+    }
+
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val confirm = rememberConfirmDialog()

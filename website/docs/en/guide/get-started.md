@@ -46,6 +46,8 @@ Think of the KMI as the interface version between the kernel and the driver. It 
 
 The corresponding directory names are `android12-5.10`, `android13-5.10`, `android13-5.15`, `android14-5.15`, `android14-6.1`, `android15-6.6`, `android16-6.12` and `android17-6.18`.
 
+Android 17 on 6.18 ships as two builds, `android17-6.18-kg5` and `android17-6.18-kg6`, because the kernel changed ABI within one release; Manager selects the matching one from the kernel version string when installing or patching, and only a manual KMI choice needs the full name.
+
 The following conditions must also hold:
 
 - **Architecture**: official prebuilt drivers cover `arm64-v8a` and `x86_64`. There is no LKM driver asset for riscv64, so installing the Manager alone will not give you root.

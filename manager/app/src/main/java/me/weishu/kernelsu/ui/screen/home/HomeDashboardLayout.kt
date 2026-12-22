@@ -17,7 +17,6 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -31,6 +30,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.itos.coui.icons.CouiIcons
 import me.weishu.kernelsu.ui.util.useFullFeaturedLayout
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.SurfaceOptionsDialog
@@ -63,7 +63,7 @@ internal fun DashboardHomeContent(
             actions = actions,
             surface = previewSurface(SurfaceRegistry.DASHBOARD_HERO, SurfaceStore.config(SurfaceRegistry.DASHBOARD_HERO)),
         )
-        if (fullFeatured) {
+        if (fullFeatured && state.ksuVersion != null) {
             CountCardPair(
                 superuserCount = superuserCount,
                 moduleEnabledCount = moduleEnabledCount,
@@ -102,7 +102,13 @@ private fun DashboardHeroCard(
     val notInstalled = !ksuActive && state.kernelVersion.isGKI()
     val hookFailed = state.kernelHook.failed
 
-    val statusIcon = when {
+    val statusIcon = if (isCouiHomeSkin()) {
+        when {
+            ksuActive && hookFailed -> CouiIcons.Filled.ShieldFlash
+            ksuActive -> CouiIcons.Filled.ShieldCheck
+            else -> CouiIcons.Outlined.Info
+        }
+    } else when {
         ksuActive && hookFailed -> Icons.Rounded.Warning
         ksuActive -> Icons.Rounded.CheckCircle
         notInstalled -> Icons.Rounded.Warning
@@ -132,8 +138,8 @@ private fun DashboardHeroCard(
 
     HomeCard(
         modifier = modifier.fillMaxWidth(),
-        containerColor = if (overImage) Color.Transparent else MaterialTheme.colorScheme.surfaceBright,
-        contentColor = photoContentColor ?: contentColorFor(MaterialTheme.colorScheme.surfaceBright),
+        containerColor = if (overImage) Color.Transparent else homeNeutralCardColor(),
+        contentColor = photoContentColor ?: MaterialTheme.colorScheme.onSurface,
         wallpaperRole = if (overImage) null else WallpaperSurfaceRole.Group,
         onClick = {
             if (!state.isLateLoadMode) {
@@ -158,14 +164,14 @@ private fun DashboardHeroCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                        .padding(if (isCouiHomeSkin()) 20.dp else 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isCouiHomeSkin()) 16.dp else 20.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = statusIcon,
                             contentDescription = statusTitle,
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(if (isCouiHomeSkin()) 28.dp else 36.dp),
                             tint = if (overImage) Color.White else MaterialTheme.colorScheme.primary,
                         )
                         Spacer(Modifier.width(16.dp))

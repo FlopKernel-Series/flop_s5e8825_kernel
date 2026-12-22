@@ -46,6 +46,8 @@ copyright:
 
 对应目录名为 `android12-5.10`、`android13-5.10`、`android13-5.15`、`android14-5.15`、`android14-6.1`、`android15-6.6`、`android16-6.12` 和 `android17-6.18`。
 
+Android 17 的 6.18 分成 `android17-6.18-kg5` 和 `android17-6.18-kg6` 两份构建，对应内核在大版本内改过 ABI；安装和修补时由管理器按内核版本串自动选择，手动指定 KMI 才需要写完整名字。
+
 支持范围还要同时满足以下条件：
 
 - **架构**：官方预构建驱动支持 `arm64-v8a` 和 `x86_64`。riscv64 没有 LKM 驱动资产，不能只靠安装管理器获得 Root。

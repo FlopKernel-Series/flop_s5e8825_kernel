@@ -43,6 +43,8 @@
     <string name="module_banner_reset">リセット</string>
 
     <string name="api_marketplace_title">APIマーケット</string>
+    <string name="api_marketplace_search_hint">API を検索</string>
+    <string name="api_marketplace_no_matches">一致する API はありません</string>
     <string name="api_marketplace_subtitle">共有バナーAPI</string>
     <string name="api_marketplace_empty">現在利用できるものはありません</string>
     <string name="api_marketplace_error">マーケットを読み込めませんでした</string>

@@ -16,6 +16,8 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.util.isNetworkAvailable
@@ -107,6 +109,15 @@ fun AppProfileTemplateScreen() {
             )
         },
     )
+
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        AppProfileTemplateScreenCoui(
+            state = uiState,
+            actions = actions,
+            snackBarHost = snackBarHost,
+        )
+        return
+    }
 
     AppProfileTemplateScreenMaterial(
         state = uiState,

@@ -49,10 +49,11 @@ object HomeWorkCardControl {
         working: Boolean,
         surface: SurfaceConfig? = null,
         photo: SurfacePhoto = SurfacePhoto.None,
+        unavailable: Boolean = false,
     ): HomeWorkCardStyle = when (layout) {
         HomeWorkCardLayout.Circle -> circleStyle(working)
 
-        HomeWorkCardLayout.Grid -> gridStyle(working, surface, photo)
+        HomeWorkCardLayout.Grid -> gridStyle(working, surface, photo, unavailable)
     }
 
     /**
@@ -63,10 +64,10 @@ object HomeWorkCardControl {
      */
     @Composable
     private fun circleStyle(working: Boolean): HomeWorkCardStyle {
-        val containerColor = if (working) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.errorContainer
+        val containerColor = when {
+            working -> MaterialTheme.colorScheme.secondaryContainer
+            isCouiHomeSkin() -> homeNeutralCardColor()
+            else -> MaterialTheme.colorScheme.errorContainer
         }
         return if (LocalFolkWallpaperTokens.current != null) {
             HomeWorkCardStyle(
@@ -77,7 +78,7 @@ object HomeWorkCardControl {
         } else {
             HomeWorkCardStyle(
                 containerColor = containerColor,
-                contentColor = null,
+                contentColor = if (isCouiHomeSkin()) MaterialTheme.colorScheme.onSurface else null,
                 wallpaperRole = null,
             )
         }
@@ -89,7 +90,12 @@ object HomeWorkCardControl {
      * to a transparent container with white content so the bitmap painted by the card shows through.
      */
     @Composable
-    private fun gridStyle(working: Boolean, surface: SurfaceConfig?, photo: SurfacePhoto): HomeWorkCardStyle {
+    private fun gridStyle(
+        working: Boolean,
+        surface: SurfaceConfig?,
+        photo: SurfacePhoto,
+        unavailable: Boolean,
+    ): HomeWorkCardStyle {
         if (surface?.hasImage == true && photo.ready) {
             return HomeWorkCardStyle(
                 containerColor = Color.Transparent,
@@ -98,10 +104,11 @@ object HomeWorkCardControl {
                 workCardBackgroundUri = surface.imageUri,
             )
         }
-        val containerColor = if (working) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.errorContainer
+        val containerColor = when {
+            isCouiHomeSkin() && unavailable -> MaterialTheme.colorScheme.surfaceVariant
+            working && isCouiHomeSkin() -> MaterialTheme.colorScheme.primaryContainer
+            working -> MaterialTheme.colorScheme.secondaryContainer
+            else -> MaterialTheme.colorScheme.errorContainer
         }
         return if (LocalFolkWallpaperTokens.current != null) {
             HomeWorkCardStyle(
@@ -112,7 +119,11 @@ object HomeWorkCardControl {
         } else {
             HomeWorkCardStyle(
                 containerColor = containerColor,
-                contentColor = null,
+                contentColor = if (isCouiHomeSkin()) when {
+                    unavailable -> MaterialTheme.colorScheme.onSurfaceVariant
+                    working -> MaterialTheme.colorScheme.onPrimaryContainer
+                    else -> MaterialTheme.colorScheme.onErrorContainer
+                } else null,
                 wallpaperRole = null,
             )
         }

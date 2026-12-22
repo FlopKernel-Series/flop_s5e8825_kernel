@@ -3,6 +3,8 @@ package me.weishu.kernelsu.ui.component.statustag
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 
 @Composable
 fun StatusTag(
@@ -11,5 +13,9 @@ fun StatusTag(
     backgroundColor: Color,
     contentColor: Color
 ) {
-    StatusTagMaterial(label, modifier, backgroundColor, contentColor)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        StatusTagCoui(label, modifier, backgroundColor, contentColor)
+    } else {
+        StatusTagMaterial(label, modifier, backgroundColor, contentColor)
+    }
 }

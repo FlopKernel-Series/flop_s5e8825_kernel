@@ -13,37 +13,46 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.LayoutVariant
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.modulebanner.ApiMarketplaceItem
+import me.weishu.kernelsu.ui.LocalLayoutVariant
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
+import me.weishu.kernelsu.ui.component.material.FolkAlertDialog
 import me.weishu.kernelsu.ui.component.material.SearchAppBar
 import me.weishu.kernelsu.ui.component.material.SnackBarHost
 import me.weishu.kernelsu.ui.component.material.TonalCard
 import me.weishu.kernelsu.ui.component.material.TopBarBackButton
+import me.weishu.kernelsu.ui.component.material.rememberSearchAppBarScrollBehavior
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.theme.FolkShape
 import me.weishu.kernelsu.ui.theme.FolkType
@@ -73,17 +82,57 @@ fun ApiMarketplaceScreen() {
         }
     }
 
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        ApiMarketplaceCoui(viewModel, snackbarHostState)
+        return
+    }
+
     var previewItem by remember { mutableStateOf<ApiMarketplaceItem?>(null) }
+    var searchText by rememberSaveable { mutableStateOf("") }
+    val m3eLayout = LocalLayoutVariant.current == LayoutVariant.M3E
+    val topAppBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val searchBarScrollBehavior = rememberSearchAppBarScrollBehavior(topAppBarScrollBehavior)
+    val searchResults = remember(viewModel.items, searchText) { viewModel.items.matching(searchText) }
 
     ExpressiveScaffold(
         topBar = {
             SearchAppBar(
-                title = { Text(stringResource(R.string.api_marketplace_title)) },
-                searchText = "",
-                onSearchTextChange = {},
-                onClearClick = {},
                 snackbarHostState = snackbarHostState,
+                largeTitle = m3eLayout,
+                topSearch = !m3eLayout,
+                collapsibleSearch = m3eLayout,
+                searchPlaceholder = stringResource(R.string.api_marketplace_search_hint),
+                title = { Text(stringResource(R.string.api_marketplace_title)) },
+                searchText = searchText,
+                onSearchTextChange = { searchText = it },
+                onClearClick = { searchText = "" },
+                scrollBehavior = if (m3eLayout) searchBarScrollBehavior else null,
                 navigationIcon = { TopBarBackButton(onClick = { navigator.pop() }) },
+                searchContent = { bottomPadding, _ ->
+                    if (searchResults.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.api_marketplace_no_matches),
+                            style = FolkType.Summary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxSize().padding(24.dp),
+                            textAlign = TextAlign.Center,
+                        )
+                    } else {
+                        ApiMarketplaceList(
+                            items = searchResults,
+                            applyingUrl = viewModel.applyingUrl,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = 24.dp + bottomPadding,
+                            ),
+                            onPreview = { previewItem = it },
+                            onApply = viewModel::apply,
+                        )
+                    }
+                },
             )
         },
         snackbarHost = { SnackBarHost(hostState = snackbarHostState) },
@@ -128,20 +177,25 @@ fun ApiMarketplaceScreen() {
                         state = pullToRefreshState,
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(13.dp),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                        ) {
-                            items(items, key = { it.url }) { item ->
-                                ApiMarketplaceItemCard(
-                                    item = item,
-                                    isApplying = viewModel.applyingUrl == item.url,
-                                    onPreview = { previewItem = item },
-                                    onApply = { viewModel.apply(item) },
-                                )
-                            }
-                        }
+                        ApiMarketplaceList(
+                            items = items,
+                            applyingUrl = viewModel.applyingUrl,
+                            modifier = if (m3eLayout) {
+                                Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(searchBarScrollBehavior.nestedScrollConnection)
+                            } else {
+                                Modifier.fillMaxSize()
+                            },
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = 24.dp,
+                            ),
+                            onPreview = { previewItem = it },
+                            onApply = viewModel::apply,
+                        )
                     }
                 }
             }
@@ -149,53 +203,76 @@ fun ApiMarketplaceScreen() {
     }
 
     previewItem?.let { item ->
-        AlertDialog(
+        FolkAlertDialog(
+            title = item.name.ifBlank { item.url },
             onDismissRequest = { previewItem = null },
-            title = { Text(item.name.ifBlank { item.url }) },
-            text = {
-                Column {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data("${item.url}?t=${System.currentTimeMillis()}")
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp)
-                            .clip(FolkShape.Corner16),
-                    )
-                    val description = item.localizedDescription()
-                    if (description.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(text = description, style = FolkType.Summary)
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = item.url,
-                        style = FolkType.Caption,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            confirmText = stringResource(R.string.api_marketplace_apply),
+            onConfirm = {
+                viewModel.apply(item)
+                previewItem = null
             },
-            confirmButton = {
-                TextButton(
-                    enabled = viewModel.applyingUrl == null,
-                    onClick = {
-                        viewModel.apply(item)
-                        previewItem = null
-                    },
-                ) {
-                    Text(stringResource(R.string.api_marketplace_apply))
+            confirmEnabled = viewModel.applyingUrl == null,
+            dismissText = stringResource(android.R.string.cancel),
+            content = {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data("${item.url}?t=${System.currentTimeMillis()}")
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                        .clip(FolkShape.Corner16),
+                )
+                val description = item.localizedDescription()
+                if (description.isNotBlank()) {
+                    Text(text = description, style = FolkType.Summary)
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { previewItem = null }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+                Text(
+                    text = item.url,
+                    style = FolkType.Caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             },
         )
+    }
+}
+
+@Composable
+private fun ApiMarketplaceList(
+    items: List<ApiMarketplaceItem>,
+    applyingUrl: String?,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues,
+    onPreview: (ApiMarketplaceItem) -> Unit,
+    onApply: (ApiMarketplaceItem) -> Unit,
+) {
+    LazyColumn(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(13.dp),
+        contentPadding = contentPadding,
+    ) {
+        items(items, key = { it.url }) { item ->
+            ApiMarketplaceItemCard(
+                item = item,
+                isApplying = applyingUrl == item.url,
+                onPreview = { onPreview(item) },
+                onApply = { onApply(item) },
+            )
+        }
+    }
+}
+
+internal fun List<ApiMarketplaceItem>.matching(query: String): List<ApiMarketplaceItem> {
+    val text = query.trim()
+    if (text.isEmpty()) return this
+    return filter {
+        it.name.contains(text, ignoreCase = true) ||
+            it.url.contains(text, ignoreCase = true) ||
+            it.description.contains(text, ignoreCase = true) ||
+            it.descriptionEn.contains(text, ignoreCase = true)
     }
 }
 

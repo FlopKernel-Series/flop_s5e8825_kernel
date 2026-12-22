@@ -4,7 +4,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,10 +27,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.itos.coui.button.Button as CouiButton
+import com.itos.coui.button.CouiButtonDefaults
+import com.itos.coui.sheet.BottomSheet
+import com.itos.coui.sheet.CouiSheetButton
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.textfield.UnderlinedTextField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.modulebanner.ApmBannerSlot
 import me.weishu.kernelsu.modulebanner.CustomModuleInfo
 import me.weishu.kernelsu.modulebanner.ModuleBannerCache
@@ -36,6 +46,8 @@ import me.weishu.kernelsu.modulebanner.ModuleBannerResolver
 import me.weishu.kernelsu.modulebanner.ModuleBannerSlot
 import me.weishu.kernelsu.modulebanner.ModuleBannerStorage
 import me.weishu.kernelsu.modulebanner.ModuleCustomInfoStorage
+import me.weishu.kernelsu.ui.LocalUiSkin
+import me.weishu.kernelsu.ui.component.coui.rememberCouiTextStyle
 import me.weishu.kernelsu.ui.component.material.ExpressiveDialog
 import me.weishu.kernelsu.ui.component.material.FolkTextButton
 import me.weishu.kernelsu.ui.component.material.SegmentedColumn
@@ -105,6 +117,61 @@ fun CardBannerDialog(
                 }
             }
         }
+    }
+
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        CardBannerSheetCoui(
+            hasBanner = hasBanner,
+            showBannerSection = showBannerSection,
+            name = name,
+            version = version,
+            author = author,
+            description = description,
+            onNameChange = { name = it },
+            onVersionChange = { version = it },
+            onAuthorChange = { author = it },
+            onDescriptionChange = { description = it },
+            onPickBanner = { picker.launch("image/*") },
+            onClearBanner = {
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        bannerStorage.clear(subject.id)
+                        ModuleBannerResolver.clearLegacyBannerFile(slot, subject.id)
+                    }
+                    hasBanner = false
+                    ModuleBannerCache.remove(slot, subject.id)
+                    ModuleBannerConfig.requestReload()
+                }
+            },
+            onReset = {
+                scope.launch {
+                    withContext(Dispatchers.IO) { customStorage.clear(subject.id) }
+                    ModuleBannerConfig.requestReload()
+                    onDismiss()
+                }
+            },
+            onSave = {
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        customStorage.write(
+                            subject.id,
+                            CustomModuleInfo(
+                                name = name.takeIf { it.isNotBlank() }.orEmpty(),
+                                version = version.takeIf { it.isNotBlank() }.orEmpty(),
+                                author = author.takeIf { it.isNotBlank() }.orEmpty(),
+                                description = description.takeIf { it.isNotBlank() }.orEmpty(),
+                            ),
+                        )
+                    }
+                    ModuleBannerConfig.requestReload()
+                    onDismiss()
+                }
+            },
+            canReset = hasChanges || hasSavedInfo,
+            canSave = hasNonBlank && hasChanges,
+            onDismiss = onDismiss,
+        )
+        return
     }
 
     ExpressiveDialog(
@@ -230,5 +297,123 @@ fun CardBannerDialog(
                 Text(stringResource(android.R.string.cancel))
             }
         },
+    )
+}
+
+@Composable
+private fun CardBannerSheetCoui(
+    hasBanner: Boolean,
+    showBannerSection: Boolean,
+    name: String,
+    version: String,
+    author: String,
+    description: String,
+    onNameChange: (String) -> Unit,
+    onVersionChange: (String) -> Unit,
+    onAuthorChange: (String) -> Unit,
+    onDescriptionChange: (String) -> Unit,
+    onPickBanner: () -> Unit,
+    onClearBanner: () -> Unit,
+    onReset: () -> Unit,
+    onSave: () -> Unit,
+    canReset: Boolean,
+    canSave: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val visible = remember { mutableStateOf(true) }
+    BottomSheet(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        scrollableContent = true,
+        titleContent = {
+            Text(
+                text = stringResource(R.string.module_banner_custom_info),
+                style = rememberCouiTextStyle(CouiTextKind.SheetTitle),
+            )
+        },
+        leadingButton = CouiSheetButton(
+            onClick = onDismiss,
+            label = stringResource(android.R.string.cancel),
+        ),
+        trailingButton = CouiSheetButton(
+            onClick = onSave,
+            label = stringResource(R.string.module_banner_save),
+            enabled = canSave,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CouiTextField(
+                value = name,
+                onValueChange = onNameChange,
+                label = stringResource(R.string.module_banner_name),
+            )
+            CouiTextField(
+                value = version,
+                onValueChange = onVersionChange,
+                label = stringResource(R.string.module_banner_version),
+            )
+            CouiTextField(
+                value = author,
+                onValueChange = onAuthorChange,
+                label = stringResource(R.string.module_banner_author),
+            )
+            CouiTextField(
+                value = description,
+                onValueChange = onDescriptionChange,
+                label = stringResource(R.string.module_banner_description),
+                minLines = 2,
+                maxLines = 4,
+            )
+            if (showBannerSection) {
+                CouiButton(
+                    text = stringResource(R.string.module_banner_select),
+                    onClick = onPickBanner,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (hasBanner) {
+                    CouiButton(
+                        text = stringResource(R.string.module_banner_clear),
+                        onClick = onClearBanner,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CouiButtonDefaults.secondaryColors()
+                            .copy(content = MaterialTheme.colorScheme.error),
+                    )
+                }
+            }
+            CouiButton(
+                text = stringResource(R.string.module_banner_reset),
+                onClick = onReset,
+                enabled = canReset,
+                modifier = Modifier.fillMaxWidth(),
+                colors = CouiButtonDefaults.secondaryColors()
+                    .copy(content = MaterialTheme.colorScheme.error),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CouiTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    minLines: Int = 1,
+    maxLines: Int = 1,
+) {
+    UnderlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        title = label,
+        clearable = false,
+        minLines = minLines,
+        maxLines = maxLines,
+        contentPadding = PaddingValues(top = 10.dp, bottom = 11.dp),
     )
 }

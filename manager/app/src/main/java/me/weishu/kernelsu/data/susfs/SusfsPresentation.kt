@@ -64,6 +64,8 @@ data class SusfsApplyReport(
 
 object SusfsInputs {
     private const val MAX_RULES = 128
+    private val APP_PATH_ROOTS = listOf("/data/media/0/Android/data", "/sdcard/Android/data")
+    private val APP_PATH_PACKAGE = Regex("/Android/data/([^/]+)/?$")
 
     private fun sameJson(left: Any?, right: Any?): Boolean = when {
         left is JSONObject && right is JSONObject -> left.length() == right.length() &&
@@ -133,6 +135,21 @@ object SusfsInputs {
             }
         }
     }
+
+    fun appPathRules(packageName: String): List<JSONObject> = APP_PATH_ROOTS.map { root ->
+        JSONObject().put("kind", "path").put("path", "$root/$packageName").put("looping", false)
+    }
+
+    fun appPathPackages(config: JSONObject): Set<String> {
+        val rules = config.optJSONArray("rules") ?: return emptySet()
+        return (0 until rules.length()).mapNotNull { index ->
+            rules.optJSONObject(index)?.takeIf { it.optString("kind") == "path" }?.optString("path")
+                ?.let { APP_PATH_PACKAGE.find(it)?.groupValues?.get(1) }
+        }.toSet()
+    }
+
+    fun remainingRules(config: JSONObject): Int =
+        MAX_RULES - (config.optJSONArray("rules")?.length() ?: 0)
 
     fun addRules(config: JSONObject, additions: List<JSONObject>) {
         val rules = config.getJSONArray("rules")

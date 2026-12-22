@@ -5,7 +5,7 @@ package me.weishu.kernelsu.data.model
  *
  * The strings are fixed and intentionally kept identical to the tokens the appearance settings
  * write, so a stored configuration maps onto the same layout. Unknown or legacy tokens fall back
- * to [CIRCLE] instead of failing.
+ * to [DEFAULT] instead of failing.
  */
 object HomeLayoutStyle {
     /** The standard single-column home. */

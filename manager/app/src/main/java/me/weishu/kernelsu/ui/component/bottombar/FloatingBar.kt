@@ -24,7 +24,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.itos.coui.backdrop.CouiBackdrop
 import io.github.fletchmckee.liquid.LiquidState
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
+import me.weishu.kernelsu.ui.component.bottombar.coui.CouiFloatingBar
 import me.weishu.kernelsu.ui.util.useFullFeaturedLayout
 import me.weishu.kernelsu.ui.LocalMainPagerState
 import me.weishu.kernelsu.ui.component.MorphDigits
@@ -45,9 +49,14 @@ fun floatingBarReservedHeight(compact: Boolean, style: FloatingBarConfig.Style):
 internal fun FloatingBar(
     navigationBadge: NavigationBadgeState,
     liquidState: LiquidState?,
+    backdrop: CouiBackdrop? = null,
     modifier: Modifier = Modifier,
     onUserInteraction: () -> Unit = {},
 ) {
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        CouiFloatingBar(navigationBadge, onUserInteraction, backdrop, modifier)
+        return
+    }
     if (!useFullFeaturedLayout()) return
     val mainPagerState = LocalMainPagerState.current
     val revision by FloatingBarConfig.revision.collectAsStateWithLifecycle()
@@ -66,7 +75,6 @@ internal fun FloatingBar(
     val glassSpecular = remember(revision) { FloatingBarConfig.glassSpecular }
     val glassInnerGlow = remember(revision) { FloatingBarConfig.glassInnerGlow }
     val glassBorder = remember(revision) { FloatingBarConfig.glassBorder }
-    val wallpaperActive = LocalFolkWallpaperTokens.current != null
     val destinations = mainPagerState.destinations
     val selectedIndex = mainPagerState.selectedPage
 
@@ -111,10 +119,8 @@ internal fun FloatingBar(
                     ),
                 shape = barShape,
                 color = if (useGlass) Color.Transparent else containerColor,
-                // A translucent surface cannot carry a shadow: the shadow is painted behind a fill that
-                // no longer hides it, so it reads as a dark halo around the capsule instead of a lift.
                 tonalElevation = 0.dp,
-                shadowElevation = if (useGlass || wallpaperActive) 0.dp else 3.dp,
+                shadowElevation = 0.dp,
             ) {
                 if (style == FloatingBarConfig.Style.Drawer) {
                     FloatingBarDrawer(

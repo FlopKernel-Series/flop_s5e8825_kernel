@@ -207,6 +207,7 @@ FinaSU 保留 `su` 兼容层：符合条件的应用执行 `/system/bin/su` 时�
 │       ├── post-mount.sh
 │       ├── service.sh
 │       ├── boot-completed.sh
+│       ├── emulated-soft-reboot.sh
 │       ├── disable           # 禁用标记
 │       ├── remove            # 待移除标记
 │       └── skip_mount        # 跳过挂载标记

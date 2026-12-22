@@ -35,6 +35,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
+enum class ModuleButtonRole {
+    Normal,
+    Primary,
+    Destructive,
+}
+
 data class ModuleButtonConfig(
     val icon: ImageVector,
     val text: String,
@@ -43,6 +49,7 @@ data class ModuleButtonConfig(
     val onLongClick: (() -> Unit)? = null,
     val enabled: Boolean = true,
     val colors: ButtonColors? = null,
+    val role: ModuleButtonRole = ModuleButtonRole.Normal,
 )
 
 @Composable
@@ -65,19 +72,22 @@ fun AdaptiveModuleButtonRow(
     iconOnly: Boolean,
     spacing: Int = 8,
     opacity: Float = 1f,
+    button: @Composable (ModuleButtonConfig, Boolean) -> Unit = { config, onlyIcon ->
+        ModuleActionButton(config, onlyIcon, opacity)
+    },
 ) {
     if (iconOnly) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            buttons.forEach { config -> ModuleActionButton(config, true, opacity) }
+            buttons.forEach { config -> button(config, true) }
             Spacer(Modifier.weight(1f))
-            trailingButton?.let { config -> ModuleActionButton(config, true, opacity) }
+            trailingButton?.let { config -> button(config, true) }
         }
     } else {
         AdaptiveButtonRowLayout(
             buttons = buttons,
             trailingButton = trailingButton,
             spacing = spacing,
-            opacity = opacity,
+            button = button,
         )
     }
 }
@@ -87,14 +97,14 @@ private fun AdaptiveButtonRowLayout(
     buttons: List<ModuleButtonConfig>,
     trailingButton: ModuleButtonConfig?,
     spacing: Int,
-    opacity: Float,
+    button: @Composable (ModuleButtonConfig, Boolean) -> Unit,
 ) {
     var iconOnlyCount by remember(buttons.size) { mutableIntStateOf(0) }
     SubcomposeLayout(modifier = Modifier.fillMaxWidth()) { constraints ->
         val spacingPx = spacing.dp.roundToPx()
         val availableWidth = constraints.maxWidth
         fun measure(tag: String, config: ModuleButtonConfig, iconOnly: Boolean): Int =
-            subcompose(tag) { ModuleActionButton(config, iconOnly, opacity) }.first().measure(Constraints()).width
+            subcompose(tag) { button(config, iconOnly) }.first().measure(Constraints()).width
 
         val buttonWidthsWithText = buttons.mapIndexed { i, c -> measure("measure_text_$i", c, false) }
         val buttonWidthsIconOnly = buttons.mapIndexed { i, c -> measure("measure_icon_$i", c, true) }
@@ -130,10 +140,10 @@ private fun AdaptiveButtonRowLayout(
             false
         }
         val finalPlaceables = buttons.mapIndexed { i, c ->
-            subcompose("button_$i") { ModuleActionButton(c, i < iconOnlyCount, opacity) }.first().measure(Constraints())
+            subcompose("button_$i") { button(c, i < iconOnlyCount) }.first().measure(Constraints())
         }
         val trailingPlaceable = trailingButton?.let { c ->
-            subcompose("trailing_button") { ModuleActionButton(c, trailingIconOnly, opacity) }.first().measure(Constraints())
+            subcompose("trailing_button") { button(c, trailingIconOnly) }.first().measure(Constraints())
         }
         val layoutHeight = maxOf(finalPlaceables.maxOfOrNull { it.height } ?: 0, trailingPlaceable?.height ?: 0)
         layout(availableWidth, layoutHeight) {

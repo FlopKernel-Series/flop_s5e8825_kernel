@@ -29,6 +29,7 @@ Open the Manager → Settings → tap **Appearance**, the second entry in the fi
 | What you want to change | Option |
 | --- | --- |
 | Light and dark, accent color, Material style | Theme settings |
+| Whether the interface uses COUI or Material | Interface skin |
 | Background image, video, transparency, blur | Wallpaper |
 | Interface font | Font |
 | Download online or import a `.fpt` | Theme store |
@@ -69,6 +70,27 @@ After system dynamic color is enabled, the accent color references the device's 
 These parameters combine with each other. After changing the color standard or color style, it is normal for the previous accent color to look different.
 
 For theme details, see [Theme & Color](/en/setting/theme/).
+
+## Interface Skin
+
+**Interface skin** decides which component set the Manager draws, and it defaults to **Material**.
+
+::: table The two skins
+
+| Option | Look | Good for |
+| --- | --- | --- |
+| **COUI** | Native-style bars, buttons, switches, cards, segmented controls and dialogs, with system-level blur materials and contour glow where available | Closest to the look of a built-in system app |
+| **Material** | Material 3 components throughout | The default: people used to Material, or matching older screenshots |
+
+Both skins share the same palette, wallpaper color extraction and home layouts; switching only changes the component look and never touches Root, modules or any data.
+
+::: warning Some effects need Android 14
+
+Floating surfaces, background blur, contour glow and the dynamic highlight rely on system interfaces added in Android 14 (API 34). On Android 12 and 13 those spots fall back to plain fills and a static capsule: the interface is still COUI and the layout is unchanged, it just loses the blur and the light effects.
+
+:::
+
+A theme package can carry a `uiStyle` field to declare which skin it was designed for. An import follows the theme; when the field is missing or holds an unknown value, the current Manager default (Material) is used.
 
 ## Wallpaper
 
@@ -177,7 +199,7 @@ Five home layouts are currently available:
 
 :::
 
-Switching the layout only changes the home screen arrangement; it does not change theme colors, Root state or module data. For the detailed structure of each layout, see the matching page in the Themes section.
+Switching the layout only changes the home screen arrangement; it does not change theme colors, Root state or module data. ==A new installation defaults to GridUI==; a device that already picked a layout keeps its choice. For the detailed structure of each layout, see the matching page in the Themes section.
 
 ## Layout Variants
 
@@ -301,7 +323,7 @@ If a module author wrote long and important installation notes, do not set this 
 
 ::: timeline One complete appearance pass
 
-- Choose light or dark mode, dynamic color or an accent color to settle the overall palette
+- Choose the interface skin, light or dark mode, dynamic color or an accent color to settle the overall look
   time=Basics
 
 - Set the wallpaper, blur, scrim and surface opacity so text stays clear
@@ -320,7 +342,7 @@ If a module author wrote long and important installation notes, do not set this 
 
 ::: warning Restoring defaults clears several items
 
-"Restore the default theme" does more than delete the current wallpaper; it may also clear the font, home layout and custom navigation icons. Before running it, decide whether you should export a theme package first.
+"Restore the default theme" does more than delete the current wallpaper; it may also clear the font, home layout, interface skin and custom navigation icons. Before running it, decide whether you should export a theme package first.
 
 :::
 

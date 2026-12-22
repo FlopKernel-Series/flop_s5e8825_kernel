@@ -20,6 +20,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import me.weishu.kernelsu.KernelSUApplication
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.FolkMountMode
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.dialog.ConfirmResult
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.kernelsu.ui.navigation3.Navigator
@@ -52,7 +54,12 @@ fun SettingPager(
         onPauseOrDispose { }
     }
 
-    SettingPagerMaterial(uiState, rememberSettingsActions(navigator, viewModel), bottomInnerPadding)
+    val actions = rememberSettingsActions(navigator, viewModel)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        SettingPagerCoui(uiState, actions, bottomInnerPadding)
+    } else {
+        SettingPagerMaterial(uiState, actions, bottomInnerPadding)
+    }
 }
 
 /**
@@ -87,12 +94,13 @@ fun rememberSettingsActions(
     }
     return SettingsScreenActions(
         onSetCheckUpdate = viewModel::setCheckUpdate,
+        onSetCheckPatchUpdate = viewModel::setCheckPatchUpdate,
         onSetCheckModuleUpdate = viewModel::setCheckModuleUpdate,
+        onSetGithubMirror = viewModel::setGithubMirror,
         onOpenTheme = { navigator.push(Route.ColorPalette) },
         onOpenLanguage = { navigator.push(Route.Language) },
         onOpenWallpaper = { navigator.push(Route.Wallpaper) },
         onOpenGallery = { navigator.push(Route.WallpaperGallery) },
-        onOpenFont = { navigator.push(Route.Font) },
         onOpenThemeStore = { navigator.push(Route.ThemeStore) },
         onOpenProfileTemplate = { navigator.push(Route.AppProfileTemplate) },
         onSetSuCompatMode = viewModel::setSuCompatMode,
@@ -120,12 +128,14 @@ fun rememberSettingsActions(
         onSetHomeLayoutStyle = viewModel::setHomeLayoutStyle,
         onSetStatsTopLayout = viewModel::setStatsTopLayout,
         onSetListWorkingCardModeHidden = viewModel::setListWorkingCardModeHidden,
+        onSetHomeBadge = viewModel::setHomeBadge,
         onSetSupportLinksStyle = viewModel::setSupportLinksStyle,
         onSetSupportLinksCustomTitle = viewModel::setSupportLinksCustomTitle,
         onSetSupportLinksCustomSubtitle = viewModel::setSupportLinksCustomSubtitle,
         onSetSupportLinksCustomUrl = viewModel::setSupportLinksCustomUrl,
         onSetThemeStoreMode = viewModel::setThemeStoreMode,
         onSetLayoutVariant = viewModel::setLayoutVariant,
+        onSetUiSkin = viewModel::setUiSkin,
         onSetHideHomeFingerprint = viewModel::setHideHomeFingerprint,
         onSetHideHomeZygisk = viewModel::setHideHomeZygisk,
         onSetHideHomeSusfs = viewModel::setHideHomeSusfs,

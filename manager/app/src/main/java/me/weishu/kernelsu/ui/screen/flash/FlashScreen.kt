@@ -23,6 +23,8 @@ import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.repository.isSoftRebootPreferred
 import me.weishu.kernelsu.data.security.SecurityTarget
+import me.weishu.kernelsu.ui.LocalUiSkin
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.ui.component.security.LocalAppAuthenticator
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.util.getSlotSuffix
@@ -121,5 +123,9 @@ fun FlashScreen(flashIt: FlashIt, onBackEnabledChange: (Boolean) -> Unit) {
         onDismissJailbreakWarning = dropUnlessResumed { navigator.pop() },
     )
 
-    FlashScreenMaterial(state, actions, snackbarHost)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        FlashScreenCoui(state, actions, snackbarHost)
+    } else {
+        FlashScreenMaterial(state, actions, snackbarHost)
+    }
 }

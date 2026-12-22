@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.SelectableDropdownMenuItem
@@ -132,6 +133,7 @@ fun AppProfileScreenMaterial(
             appVersionName = if (state.isUidGroup) "" else (state.appGroup.primary.packageInfo.versionName ?: ""),
             appVersionCode = if (state.isUidGroup) 0L else state.appGroup.primary.packageInfo.longVersionCode,
             profile = state.profile,
+            rulesLoaded = state.rulesLoaded,
             isUidGroup = state.isUidGroup,
             isSpecialApp = state.appGroup.primary.special,
             affectedApps = state.appGroup.apps,
@@ -141,6 +143,8 @@ fun AppProfileScreenMaterial(
             isDynamicManager = state.isDynamicManager,
             showDynamicManagerSwitch = state.showDynamicManagerSwitch,
             dynamicManagerEnabled = state.dynamicManagerEnabled,
+            compatSummary = state.compatSummary,
+            onCompatClick = actions.onCompatClick,
             onDynamicManagerChange = actions.onDynamicManagerChange,
         )
     }
@@ -166,7 +170,10 @@ private fun AppProfileInner(
     isDynamicManager: Boolean = false,
     showDynamicManagerSwitch: Boolean = false,
     dynamicManagerEnabled: Boolean = true,
+    compatSummary: String? = null,
+    onCompatClick: () -> Unit = {},
     onDynamicManagerChange: (Boolean) -> Unit = {},
+    rulesLoaded: Boolean = true,
 ) {
     val isRootGranted = !isSpecialApp && profile.allowSu
     val userId = appUid / 100000
@@ -255,6 +262,15 @@ private fun AppProfileInner(
                         onCheckedChange = onDynamicManagerChange,
                     )
                 }
+                if (showDynamicManagerSwitch && isDynamicManager && compatSummary != null) add {
+                    SegmentedListItem(
+                        headlineContent = { Text(stringResource(R.string.dynamic_compat)) },
+                        supportingContent = { Text(compatSummary) },
+                        leadingContent = { Icon(Icons.Filled.Tune, null) },
+                        onClick = onCompatClick,
+                        enabled = dynamicManagerEnabled,
+                    )
+                }
                 add {
                     SegmentedListItem(
                         headlineContent = { Text(stringResource(R.string.profile)) },
@@ -301,7 +317,7 @@ private fun AppProfileInner(
                     ) {
                         RootProfileConfig(
                             fixedName = true,
-                            enabled = mode == Mode.Custom,
+                            enabled = mode == Mode.Custom && rulesLoaded,
                             profile = profile,
                             onProfileChange = onProfileChange
                         )

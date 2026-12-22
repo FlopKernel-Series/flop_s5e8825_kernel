@@ -107,4 +107,24 @@ class SusfsPresentationTest {
         }
         assertEquals(3, config.getJSONArray("rules").length())
     }
+    @Test fun `app path rules cover both android data roots`() {
+        val rules = SusfsInputs.appPathRules("com.example.app")
+        assertEquals(
+            listOf("/data/media/0/Android/data/com.example.app", "/sdcard/Android/data/com.example.app"),
+            rules.map { it.getString("path") },
+        )
+        assertTrue(rules.all { it.getString("kind") == "path" && !it.getBoolean("looping") })
+    }
+    @Test fun `app path packages only read path rules`() {
+        val config = JSONObject(
+            """{"rules":[
+                {"kind":"path","path":"/sdcard/Android/data/com.a","looping":false},
+                {"kind":"path","path":"/data/media/0/Android/data/com.b/","looping":false},
+                {"kind":"path","path":"/data/local/tmp/c","looping":false},
+                {"kind":"redirect","path":"/data/media/0/Android/data/com.d","destination":"/x","uid_scheme":0}
+            ]}""",
+        )
+        assertEquals(setOf("com.a", "com.b"), SusfsInputs.appPathPackages(config))
+        assertEquals(124, SusfsInputs.remainingRules(config))
+    }
 }

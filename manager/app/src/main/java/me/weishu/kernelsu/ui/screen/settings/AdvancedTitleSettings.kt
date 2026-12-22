@@ -26,10 +26,11 @@ import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.media.TitleTextMode
 import me.weishu.kernelsu.media.VisualMediaConfig
-import me.weishu.kernelsu.ui.component.material.SegmentedColumn
-import me.weishu.kernelsu.ui.component.material.SegmentedDropdownItem
-import me.weishu.kernelsu.ui.component.material.SegmentedSliderItem
-import me.weishu.kernelsu.ui.component.material.SegmentedSwitchItem
+import me.weishu.kernelsu.ui.component.settings.SettingsColumn
+import me.weishu.kernelsu.ui.component.settings.SettingsDropdown
+import me.weishu.kernelsu.ui.component.settings.SettingsSlider
+import me.weishu.kernelsu.ui.component.settings.SettingsSwitch
+import me.weishu.kernelsu.ui.component.settings.TextInputDialog
 
 /**
  * The advanced home title image and its opacity/dim/offset controls.
@@ -54,13 +55,13 @@ fun AdvancedTitleSettings(modifier: Modifier = Modifier) {
     val enabled = VisualMediaConfig.titleEnabled
     val title = stringResource(R.string.media_title_image)
     val filename = VisualMediaConfig.titleFilename
-    var showCustomTitle by remember { mutableStateOf(false) }
+    val showCustomTitle = remember { mutableStateOf(false) }
     val appTitle = stringResource(R.string.app_name)
     val titleModes = TitleTextMode.entries
     val titleLabels = listOf(appTitle, stringResource(R.string.home_title_kernelsu), stringResource(R.string.settings_home_title_custom))
-    SegmentedColumn(modifier = modifier) {
+    SettingsColumn(modifier = modifier) {
         item {
-            SegmentedDropdownItem(
+            SettingsDropdown(
                 icon = Icons.Rounded.TextFields,
                 title = stringResource(R.string.settings_home_title),
                 summary = stringResource(R.string.settings_home_title_summary),
@@ -69,7 +70,7 @@ fun AdvancedTitleSettings(modifier: Modifier = Modifier) {
                 onItemSelected = { index ->
                     val mode = titleModes[index]
                     if (mode == TitleTextMode.CUSTOM) {
-                        showCustomTitle = true
+                        showCustomTitle.value = true
                     } else {
                         VisualMediaConfig.titleTextMode = mode
                         VisualMediaConfig.save(context)
@@ -78,7 +79,7 @@ fun AdvancedTitleSettings(modifier: Modifier = Modifier) {
             )
         }
         item {
-            SegmentedSwitchItem(
+            SettingsSwitch(
                 icon = Icons.Rounded.Image,
                 title = title,
                 summary = stringResource(R.string.media_title_image_summary),
@@ -118,7 +119,7 @@ fun AdvancedTitleSettings(modifier: Modifier = Modifier) {
             )
         }
         item(visible = enabled) {
-            SegmentedSliderItem(
+            SettingsSlider(
                 icon = Icons.Rounded.SwapHoriz,
                 title = stringResource(R.string.media_title_offset),
                 value = VisualMediaConfig.titleOffsetX,
@@ -131,18 +132,17 @@ fun AdvancedTitleSettings(modifier: Modifier = Modifier) {
         item(visible = filename != null) { ClearMediaRow { scope.launch { VisualMediaConfig.clear(context, false) } } }
     }
 
-    if (showCustomTitle) {
-        TextInputDialog(
-            title = stringResource(R.string.settings_home_title_custom),
-            label = stringResource(R.string.settings_home_title_custom_hint),
-            initialValue = VisualMediaConfig.customTitleText.ifBlank { appTitle },
-            onConfirm = { value ->
-                VisualMediaConfig.customTitleText = value
-                VisualMediaConfig.titleTextMode = TitleTextMode.CUSTOM
-                VisualMediaConfig.save(context)
-                showCustomTitle = false
-            },
-            onDismiss = { showCustomTitle = false },
-        )
-    }
+    TextInputDialog(
+        visible = showCustomTitle,
+        title = stringResource(R.string.settings_home_title_custom),
+        label = stringResource(R.string.settings_home_title_custom_hint),
+        initialValue = VisualMediaConfig.customTitleText.ifBlank { appTitle },
+        onConfirm = { value ->
+            VisualMediaConfig.customTitleText = value
+            VisualMediaConfig.titleTextMode = TitleTextMode.CUSTOM
+            VisualMediaConfig.save(context)
+            showCustomTitle.value = false
+        },
+        onDismiss = { showCustomTitle.value = false },
+    )
 }

@@ -12,7 +12,7 @@ copyright:
 
 # Grid 主题概览
 
-<Badge text="双列卡片" type="tip" /> <Badge text="工作卡可独立换图" type="info" /> <Badge text="始终两列" type="warning" />
+<Badge text="双列卡片" type="info" /> <Badge text="工作卡可独立换图" type="warning" />
 
 GridUI 的 token 是 `kernelsu`。首页顶部固定为两列：左侧工作状态卡，右侧纵向堆叠超级用户与模块计数。系统信息卡和底部卡片在下方。
 

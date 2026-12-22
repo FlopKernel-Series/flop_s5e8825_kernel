@@ -36,6 +36,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.FolkZygiskStatus
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.dialog.ConfirmResult
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.kernelsu.ui.component.material.*
@@ -75,6 +77,21 @@ fun FolkZygiskPanelScreen() {
     val unknown = stringResource(R.string.selinux_status_unknown)
     val status = state.status
     val panel = state.panel
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        FolkZygiskPanelCoui(
+            state = state,
+            onRefresh = vm::refresh,
+            onApply = vm::apply,
+            onExport = { export.launch("folkzygisk.log") },
+            onCopy = {
+                status?.let {
+                    context.getSystemService(ClipboardManager::class.java)
+                        .setPrimaryClip(ClipData.newPlainText("JSON", sanitized(it).toString(2)))
+                }
+            },
+        )
+        return
+    }
     ExpressiveScaffold(topBar = {
         LargeFlexibleTopAppBar(title = { Text(stringResource(R.string.settings_folk_zygisk)) },
             navigationIcon = { TopBarBackButton(onClick = { navigator.pop() }) },

@@ -2,20 +2,18 @@ package me.weishu.kernelsu.ui.util
 
 import android.os.SystemClock
 import com.topjohnwu.superuser.io.SuFile
-import com.topjohnwu.superuser.io.SuFileInputStream
-import java.io.InputStreamReader
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.ArrayDeque
 import java.util.Locale
 
 private const val SULOG_DIR = "/data/adb/ksu/log"
 private const val SULOG_LINE_LIMIT = 1000
 private const val SULOG_FILE_PREFIX = "sulog-"
 private const val SULOG_FILE_SUFFIX = ".log"
-private val SULOG_FILE_NAME_REGEX = Regex("""$SULOG_FILE_PREFIX(\d{4}-\d{2}-\d{2})(?:-(\d+))?$SULOG_FILE_SUFFIX""")
+private val SULOG_FILE_NAME_REGEX = Regex("""$SULOG_FILE_PREFIX(\d{4}-\d{2}-\d{2})(?:-(\d+))?${Regex.escape(SULOG_FILE_SUFFIX)}""")
 private const val NS_PER_MILLISECOND = 1_000_000L
 private val SULOG_TIMESTAMP_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
 
@@ -102,24 +100,17 @@ fun listSulogFiles(): List<SulogFile> {
     }
 }
 
-fun readSulogFile(path: String): List<String> {
-    val suFile = SuFile(path)
-    if (!suFile.isFile) {
-        return emptyList()
+suspend fun readSulogFile(name: String): List<String> {
+    require(SULOG_FILE_NAME_REGEX.matches(name))
+    val path = "$SULOG_DIR/$name"
+    val result = awaitRootShell().newJob()
+        .add("if [ -f '$path' ]; then /system/bin/tail -n $SULOG_LINE_LIMIT '$path'; fi")
+        .to(ArrayList<String>(), ArrayList<String>())
+        .exec()
+    if (!result.isSuccess) {
+        throw IOException(result.err.joinToString("\n").ifBlank { "tail exited with code ${result.code}" })
     }
-
-    val lines = ArrayDeque<String>(SULOG_LINE_LIMIT)
-    SuFileInputStream.open(suFile).use { input ->
-        InputStreamReader(input).buffered().useLines { sequence ->
-            sequence.forEach { line ->
-                if (lines.size == SULOG_LINE_LIMIT) {
-                    lines.removeFirst()
-                }
-                lines.addLast(line)
-            }
-        }
-    }
-    return lines.toList()
+    return result.out
 }
 
 fun parseSulogLines(lines: List<String>): List<SulogEntry> {

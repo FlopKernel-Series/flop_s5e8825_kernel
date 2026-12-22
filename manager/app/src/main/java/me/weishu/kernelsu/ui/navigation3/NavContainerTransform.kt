@@ -479,7 +479,8 @@ private fun NavContainerTransformEntry(
 internal fun shouldDiscardNavOrigin(key: Any?, backStack: Collection<NavKey>): Boolean =
     key != null && backStack.none { navContentKey(it) == key }
 
-internal fun navContentKey(key: NavKey): Any = key.toString() to key::class.toString()
+/** Mirrors navigation3's default entry content key, which [NavContainerTransformEntry] compares against. */
+internal fun navContentKey(key: NavKey): Any = "$key:${key::class}"
 
 @Composable
 private fun ContainerTransformLayout(

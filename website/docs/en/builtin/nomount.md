@@ -60,7 +60,7 @@ NoMount can come from built-in kernel support or from a `.ko` matching the curre
 | --- | --- | --- |
 | **Ready** | The driver API responds and the version meets the minimum requirement | Continue checking the rules and the provider |
 | **Absent** | No built-in support and no loaded module | Reboot, run one injection, or check whether the installation package ships the current KMI asset |
-| **Outdated** | The driver exists but the API is below 22 | Upgrade the kernel-side implementation; an old built-in driver cannot be replaced directly from userspace |
+| **Outdated** | The driver exists but the API is below 23 | Upgrade the kernel-side implementation; an old built-in driver cannot be replaced directly from userspace |
 
 :::
 

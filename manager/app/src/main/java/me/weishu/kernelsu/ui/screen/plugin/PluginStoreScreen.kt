@@ -5,6 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.viewmodel.PluginStoreViewModel
 
@@ -26,8 +28,9 @@ fun PluginStoreScreen() {
         onErrorShown = viewModel::clearError,
     )
 
-    PluginStoreMaterial(
-        uiState = uiState,
-        actions = actions,
-    )
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        PluginStoreScreenCoui(uiState, actions)
+    } else {
+        PluginStoreMaterial(uiState, actions)
+    }
 }

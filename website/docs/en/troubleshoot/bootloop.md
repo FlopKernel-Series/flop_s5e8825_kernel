@@ -88,6 +88,8 @@ Jailbreak mode does not write to the persistent boot chain, but it still execute
 
 With a persistent installation, FinaSU counts volume-down key presses early in boot. After **3** presses, this boot is treated as FinaSU safe mode.
 
+If the problem sits in a logical partition rather than in modules, you can instead press volume up three times to request a reboot into Fastbootd; see [Bootloop Rescue](/en/guide/rescue-bootloop/).
+
 :::: steps
 
 1. **Get ready when the device starts booting**

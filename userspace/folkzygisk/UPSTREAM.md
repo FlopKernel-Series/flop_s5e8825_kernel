@@ -17,13 +17,13 @@ code is imported by this integration.
 ## Pinned sources
 
 - ReZygisk: https://github.com/PerformanC/ReZygisk
-  commit `5b0a02bd92b42382c1ffb42b555df54968c802dd`.
+  commit `d85664854a109e74d15e39d61fa71aca870b832c`.
   Imported loader, zygiskd, common.mk, LICENSE and NOTICE.
 - CSOLoader: https://github.com/ThePedroo/CSOLoader
-  commit `3762c529854666df067c29d0102e6baf5b5af2ab`.
+  commit `89c1e9b3d05b4d37533941e52d892b9cf0784076`.
   Vendored under loader/src/external/csoloader with its AGPLv3 LICENSE.
 - PLTI: https://github.com/PerformanC/PLTI
-  commit `3e7cc55d321e905df92ecba5fffc457b290468b0`.
+  commit `ba339e98ec5d9aeb5276200828ba69679a4d9fe0`.
   Vendored under loader/src/external/plti with its BSD-3-Clause LICENSE.
   Some source comments additionally attribute AGPL code to CSOLoader.
 
@@ -33,13 +33,13 @@ No copyright notices have been replaced with FinaSU attribution.
 
 ## Retained license terms
 
-ReZygisk's LICENSE contains GPLv3 while NOTICE says AGPLv3-or-later.
-Both files are preserved verbatim, not silently rewritten. CSOLoader is AGPLv3.
-Do not advertise the combined engine as GPL-only. FinaSU retains both license
-texts and all original notices; release approval does not rewrite upstream terms
-or claim that the discrepancy was resolved by upstream. Binary releases must
-provide matching modified source, vendored dependencies and build instructions.
-FinaSU modifications recorded below were made on 2026-10-11.
+ReZygisk's LICENSE here is still the old GPLv3 text, while NOTICE says
+AGPLv3-or-later. Upstream fixed that in `61581dd`, but this tree doesn't
+include that change yet. CSOLoader is AGPLv3, so don't describe the combined
+engine as GPL-only. Keep both license texts and the original notices; binary
+releases need matching modified source, vendored dependencies and build
+instructions. FinaSU modifications below date from 2026-10-11, last updated
+2026-12-20.
 
 ## FinaSU modifications
 

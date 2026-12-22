@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
+import me.weishu.kernelsu.data.network.GithubMirror
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -27,8 +28,7 @@ import org.json.JSONObject
  * 30%; the preview failing is not fatal. Downloads can be paused, resumed (HTTP `Range`) and
  * cancelled, and every finished theme writes a `theme_meta.json` so it can be listed offline.
  *
- * Ported from FolkPatch's `ThemeDownloader`, minus its external-storage backup: FinaSU keeps themes
- * inside its own private storage.
+ * Themes are kept inside the app's own private storage rather than external storage.
  */
 class ThemeDownloader(private val context: Context) {
 
@@ -209,7 +209,7 @@ class ThemeDownloader(private val context: Context) {
         if (file.isDirectory) file.deleteRecursively()
 
         val downloadedBytes = file.length()
-        val requestBuilder = Request.Builder().url(url)
+        val requestBuilder = Request.Builder().url(GithubMirror.mirrorOrOriginal(url))
         if (downloadedBytes > 0) {
             requestBuilder.header("Range", "bytes=$downloadedBytes-")
         }

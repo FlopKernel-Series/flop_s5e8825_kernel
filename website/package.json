@@ -7,9 +7,10 @@
   "author": "LyraVoid",
   "license": "MIT",
   "scripts": {
-    "docs:build": "vuepress build docs --clean-cache --clean-temp",
-    "docs:dev": "vuepress dev docs",
-    "docs:dev-clean": "vuepress dev docs --clean-cache --clean-temp",
+    "lkm:assets": "node scripts/prepare-lkm-assets.mjs",
+    "docs:build": "node scripts/prepare-lkm-assets.mjs && vuepress build docs --clean-cache --clean-temp",
+    "docs:dev": "node scripts/prepare-lkm-assets.mjs && vuepress dev docs",
+    "docs:dev-clean": "node scripts/prepare-lkm-assets.mjs && vuepress dev docs --clean-cache --clean-temp",
     "docs:preview": "http-server docs/.vuepress/dist",
     "vp-update": "pnpm dlx vp-update"
   },

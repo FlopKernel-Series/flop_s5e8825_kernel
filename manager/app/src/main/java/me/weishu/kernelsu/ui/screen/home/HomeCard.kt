@@ -26,12 +26,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.itos.coui.layout.CouiPageDefaults
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.material.TonalCard
+import me.weishu.kernelsu.ui.coui.cardStep
+import me.weishu.kernelsu.ui.theme.ColorMode
 import me.weishu.kernelsu.ui.theme.FolkShape
+import me.weishu.kernelsu.ui.theme.LocalColorMode
 import me.weishu.kernelsu.ui.theme.isInDarkTheme
 import me.weishu.kernelsu.wallpaper.WallpaperSurfaceRole
 import me.weishu.kernelsu.wallpaper.surface.SurfaceBounds
@@ -42,10 +50,10 @@ import me.weishu.kernelsu.wallpaper.surface.SurfaceId
 @Composable
 internal fun HomeCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
+    containerColor: Color = homeNeutralCardColor(),
     contentColor: Color = contentColorFor(containerColor),
     wallpaperRole: WallpaperSurfaceRole? =
-        if (containerColor == MaterialTheme.colorScheme.surfaceBright) WallpaperSurfaceRole.Group else null,
+        if (isNeutralCardColor(containerColor)) WallpaperSurfaceRole.Group else null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -56,14 +64,39 @@ internal fun HomeCard(
         containerColor = containerColor,
         contentColor = contentColor,
         wallpaperRole = wallpaperRole,
-        shape = FolkShape.Corner20,
+        shape = homeCardShape(),
         onClick = onClick,
         onLongClick = onLongClick,
         interactionSource = interactionSource,
-        navOriginRadius = 20.dp,
+        navOriginRadius = homeCardCornerRadius(),
         content = content,
     )
 }
+
+@Composable
+internal fun isCouiHomeSkin(): Boolean = LocalUiSkin.current == UiSkin.COUI
+
+@Composable
+internal fun homeNeutralCardColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (isCouiHomeSkin()) {
+        cardStep(scheme, isInDarkTheme(), ColorMode.fromValue(LocalColorMode.current).isAmoled)
+    } else {
+        scheme.surfaceBright
+    }
+}
+
+@Composable
+private fun isNeutralCardColor(color: Color): Boolean =
+    color == MaterialTheme.colorScheme.surfaceBright || color == homeNeutralCardColor()
+
+@Composable
+private fun homeCardShape(): Shape =
+    if (isCouiHomeSkin()) CouiPageDefaults.shape else FolkShape.Corner20
+
+@Composable
+private fun homeCardCornerRadius(): Dp =
+    if (isCouiHomeSkin()) 24.dp else 20.dp
 
 /**
  * The content colour to use while the enclosing [HomeTileCard] paints a photo behind its content,
@@ -95,7 +128,7 @@ internal fun HomeTileCard(
     // its opaque semantic colours instead of white text over nothing.
     val overImage = background != null && backgroundUri != null && photo.ready
     val photoContentColor = if (overImage) photo.contentColor(background, isInDarkTheme()) else null
-    val containerColor = if (overImage) Color.Transparent else MaterialTheme.colorScheme.surfaceBright
+    val containerColor = if (overImage) Color.Transparent else homeNeutralCardColor()
     HomeCard(
         modifier = modifier,
         containerColor = containerColor,

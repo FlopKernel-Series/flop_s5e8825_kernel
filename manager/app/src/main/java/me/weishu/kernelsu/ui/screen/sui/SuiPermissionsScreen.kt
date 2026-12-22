@@ -15,12 +15,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.itos.coui.dialog.CouiSingleChoiceItem
+import com.itos.coui.dialog.SingleChoiceDialog
+import com.itos.coui.theme.CouiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.SuiApp
 import me.weishu.kernelsu.data.model.SuiMode
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.sui.SuiPermissionHost
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.profile.dialogs.SingleSelectDialog
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.viewmodel.SuiNotice
@@ -81,11 +86,19 @@ fun SuiPermissionsScreen() {
         onEnableNotifications = requestNotifications,
     )
 
-    SuiPermissionsMaterial(
-        uiState = uiState,
-        actions = actions,
-        notificationsEnabled = notificationsEnabled,
-    )
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        SuiPermissionsCoui(
+            uiState = uiState,
+            actions = actions,
+            notificationsEnabled = notificationsEnabled,
+        )
+    } else {
+        SuiPermissionsMaterial(
+            uiState = uiState,
+            actions = actions,
+            notificationsEnabled = notificationsEnabled,
+        )
+    }
 
     editing?.let { app ->
         SuiModeDialog(
@@ -123,6 +136,21 @@ private fun SuiModeDialog(
         SuiMode.DENY to stringResource(labelOf(SuiMode.DENY)),
         SuiMode.HIDDEN to stringResource(labelOf(SuiMode.HIDDEN)),
     )
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        SingleChoiceDialog(
+            visible = true,
+            title = title,
+            items = SuiMode.entries.map { CouiSingleChoiceItem(it, titles.getValue(it)) },
+            selectedValue = current,
+            onItemSelected = {
+                onConfirm(it)
+                onDismiss()
+            },
+            onDismissRequest = onDismiss,
+            dark = CouiTheme.isDark,
+        )
+        return
+    }
     SingleSelectDialog(
         title = title,
         items = SuiMode.entries,

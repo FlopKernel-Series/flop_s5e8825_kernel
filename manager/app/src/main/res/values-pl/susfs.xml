@@ -33,6 +33,10 @@
     <string name="susfs_uname">Fałszuj uname</string>
     <string name="susfs_cmdline">Fałszuj cmdline / bootconfig</string>
     <string name="susfs_add_rule">Dodaj regułę</string>
+    <string name="susfs_app_path_add">Dodaj ścieżki aplikacji</string>
+    <string name="susfs_app_path_hint">Ukryj zewnętrzne katalogi danych</string>
+    <string name="susfs_app_path_selected">Wybrano aplikacje: %1$d</string>
+    <string name="susfs_app_path_scope">Dodaje ścieżki /sdcard i /data/media w Android/data dla każdej wybranej aplikacji.</string>
     <string name="susfs_batch_add">Dodaj wiele reguł</string>
     <string name="susfs_batch_hint">Wprowadź jedną ścieżkę bezwzględną w każdym wierszu. Pliki są zapisywane razem po przejściu sprawdzania poprawności każdej linii.</string>
     <string name="susfs_batch_redirect_hint">Wprowadź jedną parę źródło -&gt; docelową w każdym wierszu. Każda para korzysta z wybranego zakresu przekierowań.</string>

@@ -68,71 +68,98 @@ fun HomePagerMaterial(
         topBar = { TopBar(state = state, actions = actions) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
-        Column(
+        HomeBody(
             modifier = Modifier
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            HomeWarnings(state = state, actions = actions)
-            val layout = LocalHomeLayoutStyle.current
-            when (layout) {
-                HomeLayoutStyle.GRID -> GridHomeContent(
-                    state = state,
-                    actions = actions,
-                    superuserCount = superuserCount,
-                    moduleEnabledCount = moduleEnabledCount,
-                )
+            state = state,
+            actions = actions,
+            bottomInnerPadding = bottomInnerPadding,
+            superuserCount = superuserCount,
+            moduleEnabledCount = moduleEnabledCount,
+            pluginEnabledCount = pluginEnabledCount,
+            metrics = metrics,
+        )
+    }
+}
 
-                HomeLayoutStyle.FOCUS -> FocusHomeContent(
-                    state = state,
-                    actions = actions,
-                    metrics = metrics,
-                )
+/** The board under the home chrome, shared by both skins so their content never drifts apart. */
+@Composable
+internal fun HomeBody(
+    modifier: Modifier,
+    state: HomeUiState,
+    actions: HomeActions,
+    bottomInnerPadding: Dp = 0.dp,
+    superuserCount: Int = 0,
+    moduleEnabledCount: Int = 0,
+    pluginEnabledCount: Int = 0,
+    metrics: HomeMetrics = HomeMetrics(),
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        HomeWarnings(state = state, actions = actions)
+        val layout = LocalHomeLayoutStyle.current
+        when (layout) {
+            HomeLayoutStyle.GRID -> GridHomeContent(
+                state = state,
+                actions = actions,
+                superuserCount = superuserCount,
+                moduleEnabledCount = moduleEnabledCount,
+            )
 
-                HomeLayoutStyle.DASHBOARD -> DashboardHomeContent(
-                    state = state,
-                    actions = actions,
-                    superuserCount = superuserCount,
-                    moduleEnabledCount = moduleEnabledCount,
-                )
+            HomeLayoutStyle.FOCUS -> FocusHomeContent(
+                state = state,
+                actions = actions,
+                metrics = metrics,
+            )
 
-                HomeLayoutStyle.STATS -> StatsHomeContent(
-                    state = state,
-                    actions = actions,
-                    superuserCount = superuserCount,
-                    moduleEnabledCount = moduleEnabledCount,
-                    pluginEnabledCount = pluginEnabledCount,
-                    metrics = metrics,
-                )
+            HomeLayoutStyle.DASHBOARD -> DashboardHomeContent(
+                state = state,
+                actions = actions,
+                superuserCount = superuserCount,
+                moduleEnabledCount = moduleEnabledCount,
+            )
 
-                else -> CircleHomeContent(
-                    state = state,
-                    actions = actions,
-                    superuserCount = superuserCount,
-                    moduleEnabledCount = moduleEnabledCount,
-                )
-            }
-            // The tile layouts place the facts card inside their own board.
-            if (layout == HomeLayoutStyle.CIRCLE || layout == HomeLayoutStyle.GRID) {
-                InfoCard(
-                    systemInfo = state.systemInfo,
-                    kernelHook = state.kernelHook.takeIf { state.ksuVersion != null },
-                    susfs = state.susfs,
-                    zygiskProvider = state.zygiskProvider,
-                    mount = state.mount,
-                    onSusfs = actions.onSusfs,
-                )
-            }
-            SupportLinks(onOpenUrl = actions.onOpenUrl)
-            Spacer(
-                Modifier.height(
-                    bottomInnerPadding + if (!useFullFeaturedLayout())
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
-                )
+            HomeLayoutStyle.STATS -> StatsHomeContent(
+                state = state,
+                actions = actions,
+                superuserCount = superuserCount,
+                moduleEnabledCount = moduleEnabledCount,
+                pluginEnabledCount = pluginEnabledCount,
+                metrics = metrics,
+            )
+
+            else -> CircleHomeContent(
+                state = state,
+                actions = actions,
+                superuserCount = superuserCount,
+                moduleEnabledCount = moduleEnabledCount,
             )
         }
+        // The tile layouts place the facts card inside their own board.
+        if (layout == HomeLayoutStyle.CIRCLE || layout == HomeLayoutStyle.GRID) {
+            InfoCard(
+                systemInfo = state.systemInfo,
+                kernelHook = state.kernelHook.takeIf { state.ksuVersion != null },
+                susfs = state.susfs,
+                zygiskProvider = state.zygiskProvider,
+                mount = state.mount,
+                onSusfs = actions.onSusfs,
+            )
+        }
+        val supportLinksInBoard = layout == HomeLayoutStyle.STATS && isWideLayout(withOrientation = false)
+        if (!supportLinksInBoard) {
+            SupportLinks(onOpenUrl = actions.onOpenUrl)
+        }
+        Spacer(
+            Modifier.height(
+                bottomInnerPadding + if (!useFullFeaturedLayout())
+                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
+            )
+        )
     }
 }
 

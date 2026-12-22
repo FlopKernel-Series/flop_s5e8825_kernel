@@ -54,3 +54,4 @@ jobs:
           files: |
             manager/*.apk
             FinaSU_*_kernel-bundle.zip
+            lkm-assets/*

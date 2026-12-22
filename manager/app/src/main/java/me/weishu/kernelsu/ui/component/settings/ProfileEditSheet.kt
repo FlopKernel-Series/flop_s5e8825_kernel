@@ -32,16 +32,18 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -60,8 +62,20 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.sheet.BottomSheet
+import com.itos.coui.sheet.CouiSheetButton
+import com.itos.coui.slider.Slider as CouiSlider
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.theme.CouiTheme
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.SurfaceCropDialog
+import me.weishu.kernelsu.ui.component.coui.SegmentedColumn as CouiSegmentedColumn
+import me.weishu.kernelsu.ui.component.coui.SegmentedListItem as CouiSegmentedListItem
+import me.weishu.kernelsu.ui.component.coui.SegmentedTextField as CouiSegmentedTextField
+import me.weishu.kernelsu.ui.component.coui.rememberCouiTextStyle
 import me.weishu.kernelsu.ui.component.material.folkPressScale
 import me.weishu.kernelsu.ui.theme.FolkShape
 import me.weishu.kernelsu.ui.theme.FolkType
@@ -83,6 +97,7 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileEditSheet(
+    visible: MutableState<Boolean>,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -91,13 +106,15 @@ fun ProfileEditSheet(
     var draftNickname by remember { mutableStateOf(ProfileConfig.nickname) }
     var draftSignature by remember { mutableStateOf(ProfileConfig.signature) }
     var draftAvatar by remember { mutableStateOf(ProfileConfig.avatarUri) }
-    var draftOpacity by remember { mutableFloatStateOf(ProfileConfig.avatarOpacity) }
+    val opacitySlider = remember {
+        SliderState(value = ProfileConfig.avatarOpacity, trackRange = ProfileConfig.MIN_AVATAR_OPACITY..1f)
+    }
 
     // Tapping "Custom" first asks where the image comes from; only the device option opens the
     // picker, while QQ/Gravatar collect an id and download in the background.
-    var showSourceDialog by remember { mutableStateOf(false) }
-    var avatarSourceInput by remember { mutableStateOf<AvatarSource?>(null) }
-
+    val showSourceDialog = remember { mutableStateOf(false) }
+    val showAvatarIdDialog = remember { mutableStateOf(false) }
+    val avatarSourceInput = remember { mutableStateOf<AvatarSource?>(null) }
     // The system cropper (com.android.camera.action.CROP) cannot write back to our output URI on
     // some OEM galleries (e.g. OnePlus), so the avatar crops in-app like the card surfaces do.
     var pendingCrop by remember { mutableStateOf<Uri?>(null) }
@@ -122,30 +139,29 @@ fun ProfileEditSheet(
         }
         ProfileConfig.setNickname(draftNickname.trim())
         ProfileConfig.setSignature(draftSignature.trim())
-        ProfileConfig.setAvatarOpacity(draftOpacity)
+        ProfileConfig.setAvatarOpacity(opacitySlider.value)
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = FolkShape.Corner28,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
-    ) {
+    val coui = LocalUiSkin.current == UiSkin.COUI
+    val title = stringResource(id = R.string.profile_edit_title)
+    val content: @Composable (Modifier) -> Unit = { columnModifier ->
         Column(
-            modifier = Modifier
+            modifier = columnModifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = if (coui) 16.dp else 20.dp)
                 .padding(bottom = 28.dp)
         ) {
-            Text(
-                text = stringResource(id = R.string.profile_edit_title),
-                style = FolkType.Title,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            if (coui) {
+                Spacer(modifier = Modifier.height(16.dp))
+            } else {
+                Text(
+                    text = title,
+                    style = FolkType.Title,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -154,7 +170,7 @@ fun ProfileEditSheet(
                 AvatarOptionTile(
                     selected = draftAvatar == null,
                     label = stringResource(id = R.string.profile_avatar_default),
-                    opacity = draftOpacity,
+                    opacity = opacitySlider.value,
                     onClick = { draftAvatar = null },
                     modifier = Modifier.weight(1f)
                 ) {
@@ -162,14 +178,15 @@ fun ProfileEditSheet(
                         imageVector = Icons.Filled.Person,
                         contentDescription = null,
                         modifier = Modifier.size(34.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = if (coui) CouiPageDefaults.themeColors(CouiTheme.isDark).accent
+                        else MaterialTheme.colorScheme.primary
                     )
                 }
                 AvatarOptionTile(
                     selected = draftAvatar != null,
                     label = stringResource(id = R.string.profile_avatar_custom),
-                    opacity = draftOpacity,
-                    onClick = { showSourceDialog = true },
+                    opacity = opacitySlider.value,
+                    onClick = { showSourceDialog.value = true },
                     modifier = Modifier.weight(1f)
                 ) {
                     val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, draftAvatar) {
@@ -188,7 +205,8 @@ fun ProfileEditSheet(
                             imageVector = Icons.Outlined.AddPhotoAlternate,
                             contentDescription = null,
                             modifier = Modifier.size(28.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (coui) CouiPageDefaults.themeColors(CouiTheme.isDark).summary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -196,27 +214,53 @@ fun ProfileEditSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(id = R.string.profile_avatar_opacity),
-                    style = FolkType.Summary,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
+            if (coui) {
+                val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.profile_avatar_opacity),
+                        style = rememberCouiTextStyle(CouiTextKind.ItemTitle),
+                        color = colors.title,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${(opacitySlider.value * 100).roundToInt()}%",
+                        style = rememberCouiTextStyle(CouiTextKind.ItemSummary),
+                        color = colors.summary
+                    )
+                }
+                CouiSlider(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    value = opacitySlider.value,
+                    onValueChange = { opacitySlider.value = it },
+                    valueRange = ProfileConfig.MIN_AVATAR_OPACITY..1f,
+                    dark = CouiTheme.isDark,
                 )
-                Text(
-                    text = "${(draftOpacity * 100).roundToInt()}%",
-                    style = FolkType.Numeral,
-                    color = MaterialTheme.colorScheme.onSurface
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.profile_avatar_opacity),
+                        style = FolkType.Summary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${(opacitySlider.value * 100).roundToInt()}%",
+                        style = FolkType.Numeral,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Slider(
+                    state = opacitySlider,
+                    onValueChange = { opacitySlider.value = it },
                 )
             }
-            Slider(
-                value = draftOpacity,
-                onValueChange = { draftOpacity = it },
-                valueRange = ProfileConfig.MIN_AVATAR_OPACITY..1f,
-            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -239,34 +283,89 @@ fun ProfileEditSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = {
-                        // Text only: the avatar and its opacity have their own controls.
-                        draftNickname = ""
-                        draftSignature = ""
+            if (coui) {
+                CouiSegmentedColumn {
+                    item {
+                        CouiSegmentedListItem(
+                            onClick = {
+                                // Text only: the avatar and its opacity have their own controls.
+                                draftNickname = ""
+                                draftSignature = ""
+                            },
+                            headlineContent = { Text(stringResource(id = R.string.profile_restore_default)) },
+                        )
                     }
-                ) {
-                    Text(stringResource(id = R.string.profile_restore_default))
                 }
-                Spacer(modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(id = R.string.profile_cancel))
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(
-                    onClick = {
-                        commit()
-                        onDismiss()
-                    },
-                    shape = FolkShape.Corner16
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(stringResource(id = R.string.profile_save))
+                    TextButton(
+                        onClick = {
+                            // Text only: the avatar and its opacity have their own controls.
+                            draftNickname = ""
+                            draftSignature = ""
+                        }
+                    ) {
+                        Text(stringResource(id = R.string.profile_restore_default))
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(id = R.string.profile_cancel))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            commit()
+                            onDismiss()
+                        },
+                        shape = FolkShape.Corner16
+                    ) {
+                        Text(stringResource(id = R.string.profile_save))
+                    }
                 }
             }
+        }
+    }
+
+    if (coui) {
+        BottomSheet(
+            visible = visible,
+            onDismissRequest = onDismiss,
+            titleContent = {
+                Text(
+                    text = title,
+                    style = rememberCouiTextStyle(CouiTextKind.SheetTitle),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            },
+            leadingButton = CouiSheetButton(
+                onClick = onDismiss,
+                label = stringResource(id = R.string.profile_cancel),
+            ),
+            trailingButton = CouiSheetButton(
+                onClick = {
+                    commit()
+                    onDismiss()
+                },
+                label = stringResource(id = R.string.profile_save),
+            ),
+        ) {
+            content(Modifier)
+        }
+    } else if (visible.value) {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+            shape = FolkShape.Corner28,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            dragHandle = { BottomSheetDefaults.DragHandle() },
+        ) {
+            content(Modifier.verticalScroll(rememberScrollState()))
         }
     }
 
@@ -283,42 +382,42 @@ fun ProfileEditSheet(
         )
     }
 
-    if (showSourceDialog) {
-        AvatarSourceDialog(
-            onDismiss = { showSourceDialog = false },
-            onSelect = { source ->
-                showSourceDialog = false
-                when (source) {
-                    AvatarSource.Local -> pickLauncher.launch("image/*")
-                    AvatarSource.Qq, AvatarSource.Gravatar -> avatarSourceInput = source
+    AvatarSourceDialog(
+        visible = showSourceDialog,
+        onDismiss = { showSourceDialog.value = false },
+        onSelect = { source ->
+            showSourceDialog.value = false
+            when (source) {
+                AvatarSource.Local -> pickLauncher.launch("image/*")
+                AvatarSource.Qq, AvatarSource.Gravatar -> {
+                    avatarSourceInput.value = source
+                    showAvatarIdDialog.value = true
                 }
-            },
-        )
-    }
+            }
+        },
+    )
 
-    val sourceInput = avatarSourceInput
-    if (sourceInput != null) {
-        val isQq = sourceInput == AvatarSource.Qq
-        AvatarIdDialog(
-            title = stringResource(if (isQq) R.string.profile_avatar_source_qq else R.string.profile_avatar_source_gravatar),
-            label = stringResource(if (isQq) R.string.profile_avatar_qq_hint else R.string.profile_avatar_gravatar_hint),
-            onDismiss = { avatarSourceInput = null },
-            onConfirm = { value ->
-                avatarSourceInput = null
-                val url = if (isQq) qqAvatarUrl(value) else gravatarUrl(value)
-                scope.launch {
-                    // A successful download lands in the cache and becomes the draft; saving the
-                    // sheet later copies it into app storage.
-                    val preview = downloadAvatarPreview(context, url)
-                    if (preview != null) {
-                        draftAvatar = preview
-                    } else {
-                        Toast.makeText(context, R.string.profile_avatar_fetch_failed, Toast.LENGTH_SHORT).show()
-                    }
+    val isQq = avatarSourceInput.value != AvatarSource.Gravatar
+    AvatarIdDialog(
+        visible = showAvatarIdDialog,
+        title = stringResource(if (isQq) R.string.profile_avatar_source_qq else R.string.profile_avatar_source_gravatar),
+        label = stringResource(if (isQq) R.string.profile_avatar_qq_hint else R.string.profile_avatar_gravatar_hint),
+        onDismiss = { showAvatarIdDialog.value = false },
+        onConfirm = { value ->
+            val source = avatarSourceInput.value
+            val url = if (source == AvatarSource.Qq) qqAvatarUrl(value) else gravatarUrl(value)
+            scope.launch {
+                // A successful download lands in the cache and becomes the draft; saving the
+                // sheet later copies it into app storage.
+                val preview = downloadAvatarPreview(context, url)
+                if (preview != null) {
+                    draftAvatar = preview
+                } else {
+                    Toast.makeText(context, R.string.profile_avatar_fetch_failed, Toast.LENGTH_SHORT).show()
                 }
-            },
-        )
-    }
+            }
+        },
+    )
 }
 
 /**
@@ -336,15 +435,18 @@ private fun AvatarOptionTile(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val haptics = LocalHapticFeedback.current
+    val coui = LocalUiSkin.current == UiSkin.COUI
+    val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .clip(FolkShape.Corner24)
             .background(
-                if (selected) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
+                when {
+                    coui && selected -> colors.accent.copy(alpha = 0.15f)
+                    coui -> colors.card
+                    selected -> MaterialTheme.colorScheme.secondaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceContainerHighest
                 }
             )
             .folkPressScale(interactionSource, true)
@@ -364,7 +466,9 @@ private fun AvatarOptionTile(
                     .size(64.dp)
                     .alpha(opacity.coerceIn(0f, 1f))
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    .background(
+                        if (coui) colors.background else MaterialTheme.colorScheme.surfaceContainerHighest
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 content()
@@ -375,7 +479,7 @@ private fun AvatarOptionTile(
                         .align(Alignment.BottomEnd)
                         .size(22.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
+                        .background(if (coui) colors.accent else MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -391,10 +495,11 @@ private fun AvatarOptionTile(
         Text(
             text = label,
             style = FolkType.Summary,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+            color = when {
+                coui && selected -> colors.title
+                coui -> colors.summary
+                selected -> MaterialTheme.colorScheme.onSecondaryContainer
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
             },
             maxLines = 1
         )
@@ -414,6 +519,17 @@ private fun ProfileTextField(
     singleLine: Boolean,
     minLines: Int = 1,
 ) {
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        CouiSegmentedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = label,
+            singleLine = singleLine,
+            minLines = minLines,
+            placeholder = null,
+        )
+        return
+    }
     TextField(
         value = value,
         onValueChange = onValueChange,

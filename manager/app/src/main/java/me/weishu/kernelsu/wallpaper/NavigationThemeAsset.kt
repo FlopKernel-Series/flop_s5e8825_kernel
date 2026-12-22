@@ -1,7 +1,6 @@
 package me.weishu.kernelsu.wallpaper
 
 import android.content.Context
-import android.net.Uri
 import me.weishu.kernelsu.ui.component.bottombar.BottomBarDestination
 import me.weishu.kernelsu.ui.component.bottombar.BottomBarIconConfig
 import org.json.JSONObject
@@ -10,7 +9,8 @@ import java.io.File
 internal object NavIconsAsset : ThemedAssetGroup {
     override val part = ThemePart.NAV_ICONS
 
-    private fun entryName(destination: BottomBarDestination) = "nav_icon_${destination.themeKey}.png"
+    private fun entryName(destination: BottomBarDestination, file: File) =
+        "nav_icon_${destination.themeKey}.${file.extension}"
 
     override fun writeConfig(json: JSONObject) {
         json.put("navIconCustomEnabled", BottomBarIconConfig.isEnabled)
@@ -18,8 +18,8 @@ internal object NavIconsAsset : ThemedAssetGroup {
         if (!BottomBarIconConfig.isEnabled) return
         val icons = JSONObject()
         BottomBarDestination.entries.forEach { destination ->
-            if (BottomBarIconConfig.iconFile(destination.name).exists()) {
-                icons.put(destination.themeKey, entryName(destination))
+            BottomBarIconConfig.iconFile(destination.name)?.let { file ->
+                icons.put(destination.themeKey, entryName(destination, file))
             }
         }
         if (icons.length() > 0) json.put("navIcons", icons)
@@ -30,7 +30,7 @@ internal object NavIconsAsset : ThemedAssetGroup {
         return buildMap {
             BottomBarDestination.entries.forEach { destination ->
                 val file = BottomBarIconConfig.iconFile(destination.name)
-                if (file.isFile && file.length() > 0L) put(entryName(destination), file)
+                if (file != null && file.length() > 0L) put(entryName(destination, file), file)
             }
         }
     }
@@ -42,11 +42,8 @@ internal object NavIconsAsset : ThemedAssetGroup {
         BottomBarDestination.entries.forEach { destination ->
             val name = icons?.optString(destination.themeKey).orEmpty()
             val source = if (enabled) imported[name] else null
-            val target = BottomBarIconConfig.iconFile(destination.name)
             if (source != null) {
-                target.parentFile?.mkdirs()
-                source.copyTo(target, overwrite = true)
-                BottomBarIconConfig.setCustomIconUri(destination.name, Uri.fromFile(target).toString())
+                BottomBarIconConfig.importIcon(context, destination.name, source)
             }
         }
         BottomBarIconConfig.isEnabled = enabled

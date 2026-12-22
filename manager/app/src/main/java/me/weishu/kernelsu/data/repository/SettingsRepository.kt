@@ -4,6 +4,7 @@ import me.weishu.kernelsu.data.model.FolkMountMode
 import me.weishu.kernelsu.data.model.FolkZygiskStatus
 import me.weishu.kernelsu.data.model.FolkMountStatus
 import me.weishu.kernelsu.data.model.FeatureChange
+import me.weishu.kernelsu.data.model.HomeBadge
 import me.weishu.kernelsu.data.model.NomountStatus
 import me.weishu.kernelsu.data.model.SuiStatus
 import me.weishu.kernelsu.data.model.SuiApp
@@ -13,7 +14,9 @@ import me.weishu.kernelsu.data.modulestore.StoreSourceKind
 
 interface SettingsRepository {
     var checkUpdate: Boolean
+    var checkPatchUpdate: Boolean
     var checkModuleUpdate: Boolean
+    var githubMirror: Boolean
     var themeMode: Int
     var keyColor: Int
     var colorStyle: String
@@ -23,6 +26,9 @@ interface SettingsRepository {
     var colorContrast: String
     var statsTopLayout: String
     var listWorkingCardModeHidden: Boolean
+    val homeBadge: HomeBadge
+    val homeBadgeText: String
+    fun setHomeBadge(badge: HomeBadge, customText: String)
     var hideHomeFingerprint: Boolean
     var hideHomeZygisk: Boolean
     var hideHomeSusfs: Boolean
@@ -45,6 +51,7 @@ interface SettingsRepository {
     /** Theme store transfer mode; see `ThemeStoreMode`. Empty means no choice has been made yet. */
     var themeStoreMode: String
     var layoutVariant: String
+    var uiSkin: String
     var moduleSortGroups: Set<ModuleSortGroup>
     var moduleSortEnabledFirst: Boolean
     var moduleSortNameOrder: ModuleNameOrder

@@ -14,7 +14,7 @@ copyright:
 
 <Badge text="默认布局" type="tip" /> <Badge text="单列卡片流" type="info" /> <Badge text="无专属卡面" type="warning" />
 
-CircleUI 是 FinaSU 的默认首页布局，token 为 `circle`。它把状态、计数、系统事实和底部卡片按单列排列，重点保持信息层级清楚，而不是追求最多信息块。
+CircleUI 的 token 是 `circle`。它把状态、计数、系统事实和底部卡片按单列排列，重点保持信息层级清楚，而不是追求最多信息块。
 
 ## 首页结构
 

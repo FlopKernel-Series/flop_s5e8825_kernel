@@ -22,11 +22,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.weishu.kernelsu.R
-import me.weishu.kernelsu.ui.component.material.SegmentedCheckboxItem
-import me.weishu.kernelsu.ui.component.material.SegmentedColumn
-import me.weishu.kernelsu.ui.component.material.SegmentedListItem
-import me.weishu.kernelsu.ui.component.material.SegmentedSwitchItem
-import me.weishu.kernelsu.ui.component.material.SegmentedTextField
+import me.weishu.kernelsu.ui.component.settings.SettingsCheckbox
+import me.weishu.kernelsu.ui.component.settings.SettingsColumn
+import me.weishu.kernelsu.ui.component.settings.SettingsItem
+import me.weishu.kernelsu.ui.component.settings.SettingsSwitch
+import me.weishu.kernelsu.ui.component.settings.SettingsTextField
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.viewmodel.BackupViewModel
@@ -76,9 +76,9 @@ fun BackupSettingsContent() {
         }
     }
 
-    SegmentedColumn(modifier = BackupGroupModifier, title = stringResource(R.string.backup_section_targets)) {
+    SettingsColumn(modifier = BackupGroupModifier, title = stringResource(R.string.backup_section_targets)) {
         item {
-            SegmentedSwitchItem(
+            SettingsSwitch(
                 title = stringResource(R.string.backup_local_enabled),
                 summary = stringResource(R.string.backup_local_summary),
                 checked = state.localEnabled,
@@ -86,20 +86,20 @@ fun BackupSettingsContent() {
             )
         }
         item {
-            SegmentedSwitchItem(
+            SettingsSwitch(
                 title = stringResource(R.string.backup_webdav_enabled),
                 checked = state.webDavEnabled,
                 onCheckedChange = viewModel::setWebDavEnabled,
             )
         }
         item {
-            SegmentedListItem(
+            SettingsItem(
                 onClick = { openDownloads(context) },
                 headlineContent = { Text(stringResource(R.string.backup_open_folder)) },
             )
         }
         item {
-            SegmentedSwitchItem(
+            SettingsSwitch(
                 title = stringResource(R.string.backup_before_flash),
                 summary = stringResource(R.string.backup_before_flash_summary),
                 checked = state.backupBeforeFlash,
@@ -108,9 +108,9 @@ fun BackupSettingsContent() {
         }
     }
 
-    SegmentedColumn(modifier = BackupGroupModifier, title = stringResource(R.string.backup_section_content)) {
+    SettingsColumn(modifier = BackupGroupModifier, title = stringResource(R.string.backup_section_content)) {
         item {
-            SegmentedSwitchItem(
+            SettingsSwitch(
                 title = stringResource(R.string.backup_modules),
                 summary = stringResource(R.string.backup_modules_summary),
                 checked = state.modulesEnabled,
@@ -118,7 +118,7 @@ fun BackupSettingsContent() {
             )
         }
         item {
-            SegmentedSwitchItem(
+            SettingsSwitch(
                 title = stringResource(R.string.backup_allowlist),
                 checked = state.allowlistEnabled,
                 onCheckedChange = viewModel::setAllowlistEnabled,
@@ -127,13 +127,13 @@ fun BackupSettingsContent() {
     }
 
     if (state.partitionsLoaded) {
-        SegmentedColumn(
+        SettingsColumn(
             modifier = BackupGroupModifier,
             title = stringResource(R.string.backup_partitions),
         ) {
             if (state.availablePartitions.isEmpty()) {
                 item {
-                    SegmentedListItem(
+                    SettingsItem(
                         headlineContent = { Text(stringResource(R.string.backup_no_partitions)) },
                     )
                 }
@@ -141,7 +141,7 @@ fun BackupSettingsContent() {
             state.availablePartitions.forEach { partition ->
                 item(key = partition) {
                     val (title, summary) = partitionLabels(partition)
-                    SegmentedCheckboxItem(
+                    SettingsCheckbox(
                         title = title,
                         summary = summary,
                         checked = partition in state.selectedPartitions,
@@ -152,9 +152,9 @@ fun BackupSettingsContent() {
         }
     }
 
-    SegmentedColumn(modifier = BackupGroupModifier) {
+    SettingsColumn(modifier = BackupGroupModifier) {
         item {
-            SegmentedListItem(
+            SettingsItem(
                 onClick = viewModel::backupNow,
                 enabled = state.canBackup && !state.busy,
                 headlineContent = {
@@ -167,7 +167,7 @@ fun BackupSettingsContent() {
             )
         }
         item {
-            SegmentedListItem(
+            SettingsItem(
                 onClick = { navigator.push(Route.BackupList) },
                 headlineContent = { Text(stringResource(R.string.backup_open_list)) },
             )
@@ -193,9 +193,9 @@ private fun WebDavSettingsSection(
     var path by remember { mutableStateOf(initialPath) }
     var password by remember { mutableStateOf("") }
 
-    SegmentedColumn(modifier = BackupGroupModifier, title = stringResource(R.string.backup_section_webdav)) {
+    SettingsColumn(modifier = BackupGroupModifier, title = stringResource(R.string.backup_section_webdav)) {
         item {
-            SegmentedTextField(
+            SettingsTextField(
                 value = url,
                 onValueChange = { url = it; viewModel.setWebDavUrl(it) },
                 label = stringResource(R.string.backup_webdav_url),
@@ -203,7 +203,7 @@ private fun WebDavSettingsSection(
             )
         }
         item {
-            SegmentedTextField(
+            SettingsTextField(
                 value = username,
                 onValueChange = { username = it; viewModel.setWebDavUsername(it) },
                 label = stringResource(R.string.backup_webdav_username),
@@ -211,7 +211,7 @@ private fun WebDavSettingsSection(
             )
         }
         item {
-            SegmentedTextField(
+            SettingsTextField(
                 value = password,
                 onValueChange = { password = it; viewModel.setWebDavPassword(it) },
                 label = stringResource(R.string.backup_webdav_password),
@@ -223,7 +223,7 @@ private fun WebDavSettingsSection(
             )
         }
         item {
-            SegmentedTextField(
+            SettingsTextField(
                 value = path,
                 onValueChange = { path = it; viewModel.setWebDavPath(it) },
                 label = stringResource(R.string.backup_webdav_path),
@@ -231,14 +231,14 @@ private fun WebDavSettingsSection(
             )
         }
         item {
-            SegmentedListItem(
+            SettingsItem(
                 onClick = viewModel::testWebDav,
                 enabled = url.isNotBlank(),
                 headlineContent = { Text(stringResource(R.string.backup_webdav_test)) },
             )
         }
         item {
-            SegmentedListItem(
+            SettingsItem(
                 onClick = { navigator.push(Route.WebDavBrowser()) },
                 enabled = url.isNotBlank(),
                 headlineContent = { Text(stringResource(R.string.backup_webdav_browse)) },

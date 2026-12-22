@@ -29,6 +29,7 @@
 #include "infra/file_wrapper.h"
 #include "hook/tp_marker.h"
 #include "policy/app_profile.h"
+#include "policy/uid_policy.h"
 #include "sulog/event.h"
 #include "sulog/fd.h"
 #include "supercall/supercall.h"
@@ -84,10 +85,14 @@ static int do_get_info(void __user *arg)
 
 #ifdef CONFIG_KSU_DYNAMIC_MANAGER
     {
-        u32 dynamic_version;
+        struct ksu_dynamic_manager_compat compat;
 
-        if (ksu_dynamic_manager_version_code(current_uid().val, &dynamic_version))
-            cmd.version = dynamic_version;
+        if (ksu_dynamic_manager_version(current_uid().val, &compat)) {
+            if (compat.version)
+                cmd.version = compat.version;
+            if (compat.uapi_version)
+                cmd.uapi_version = compat.uapi_version;
+        }
     }
 #endif
 
@@ -130,10 +135,10 @@ static int do_get_info_legacy(void __user *arg)
 
 #ifdef CONFIG_KSU_DYNAMIC_MANAGER
     {
-        u32 dynamic_version;
+        struct ksu_dynamic_manager_compat compat;
 
-        if (ksu_dynamic_manager_version_code(current_uid().val, &dynamic_version))
-            cmd.version = dynamic_version;
+        if (ksu_dynamic_manager_version(current_uid().val, &compat) && compat.version)
+            cmd.version = compat.version;
     }
 #endif
 
@@ -145,19 +150,31 @@ static int do_get_info_legacy(void __user *arg)
     return 0;
 }
 
+static int copy_full_version(void __user *arg, size_t size)
+{
+    char full[255] = { 0 };
+    const char *version = KSU_VERSION_FULL;
+#ifdef CONFIG_KSU_DYNAMIC_MANAGER
+    struct ksu_dynamic_manager_compat compat;
+
+    if (ksu_dynamic_manager_version(current_uid().val, &compat) && compat.version_full[0])
+        version = compat.version_full;
+#endif
+    strscpy(full, version, size);
+    return copy_to_user(arg, full, size) ? -EFAULT : 0;
+}
+
 static int do_get_full_version(void __user *arg)
 {
-    struct ksu_get_full_version_cmd cmd = { 0 };
-
-    strscpy(cmd.version_full, KSU_VERSION_FULL, sizeof(cmd.version_full));
-
-    if (copy_to_user(arg, &cmd, sizeof(cmd))) {
-        pr_err("get_full_version: copy_to_user failed\n");
-        return -EFAULT;
-    }
-
-    return 0;
+    return copy_full_version(arg, sizeof(struct ksu_get_full_version_cmd));
 }
+
+#ifdef CONFIG_KSU_DYNAMIC_MANAGER
+static int do_get_full_version_compat(void __user *arg)
+{
+    return copy_full_version(arg, 255);
+}
+#endif
 
 static int do_report_event(void __user *arg)
 {
@@ -245,6 +262,24 @@ static int do_check_safemode(void __user *arg)
 
     if (copy_to_user(arg, &cmd, sizeof(cmd))) {
         pr_err("check_safemode: copy_to_user failed\n");
+        return -EFAULT;
+    }
+
+    return 0;
+}
+
+static int do_check_fastbootd(void __user *arg)
+{
+    struct ksu_check_fastbootd_cmd cmd;
+
+    cmd.requested = ksu_is_fastbootd_requested();
+
+    if (cmd.requested) {
+        pr_warn("fastbootd rescue requested!\n");
+    }
+
+    if (copy_to_user(arg, &cmd, sizeof(cmd))) {
+        pr_err("check_fastbootd: copy_to_user failed\n");
         return -EFAULT;
     }
 
@@ -955,6 +990,19 @@ static int do_disable_escape_to_root(void __user *arg)
 }
 
 #ifdef CONFIG_KSU_DYNAMIC_MANAGER
+static int do_dynamic_manager_compat(void __user *arg)
+{
+    struct ksu_dynamic_manager_compat_cmd cmd;
+    int ret;
+
+    if (copy_from_user(&cmd, arg, sizeof(cmd)))
+        return -EFAULT;
+    ret = ksu_dynamic_manager_compat(&cmd);
+    if (ret)
+        return ret;
+    return copy_to_user(arg, &cmd, sizeof(cmd)) ? -EFAULT : 0;
+}
+
 static int do_set_dynamic_managers(void __user *arg)
 {
     struct ksu_dynamic_manager_cmd cmd;
@@ -1170,6 +1218,12 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .perm_check = always_allow
     },
     {
+        .cmd = KSU_IOCTL_CHECK_FASTBOOTD,
+        .name = "CHECK_FASTBOOTD",
+        .handler = do_check_fastbootd,
+        .perm_check = only_root
+    },
+    {
         .cmd = KSU_IOCTL_GET_ALLOW_LIST,
         .name = "GET_ALLOW_LIST",
         .handler = do_get_allow_list,
@@ -1287,6 +1341,18 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
     },
 #ifdef CONFIG_KSU_DYNAMIC_MANAGER
     {
+        .cmd = KSU_IOCTL_DYNAMIC_MANAGER_COMPAT,
+        .name = "DYNAMIC_MANAGER_COMPAT",
+        .handler = do_dynamic_manager_compat,
+        .perm_check = only_root
+    },
+    {
+        .cmd = KSU_IOCTL_GET_FULL_VERSION_COMPAT,
+        .name = "GET_FULL_VERSION_COMPAT",
+        .handler = do_get_full_version_compat,
+        .perm_check = always_allow
+    },
+    {
         .cmd = KSU_IOCTL_SET_DYNAMIC_MANAGERS,
         .name = "SET_DYNAMIC_MANAGERS",
         .handler = do_set_dynamic_managers,
@@ -1358,6 +1424,18 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .name = "LOOKUP_SYMBOLS",
         .handler = do_lookup_symbols,
         .perm_check = only_root
+    },
+    {
+        .cmd = KSU_IOCTL_GET_UID_POLICY_SNAPSHOT,
+        .name = "GET_UID_POLICY_SNAPSHOT",
+        .handler = ksu_uid_policy_get_snapshot,
+        .perm_check = manager_or_root
+    },
+    {
+        .cmd = KSU_IOCTL_GET_UID_POLICY_EVENT_FD,
+        .name = "GET_UID_POLICY_EVENT_FD",
+        .handler = ksu_uid_policy_get_event_fd,
+        .perm_check = manager_or_root
     },
     {
         .cmd = 0,

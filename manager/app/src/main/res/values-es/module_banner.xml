@@ -43,6 +43,8 @@
     <string name="module_banner_reset">Restablecer</string>
 
     <string name="api_marketplace_title">Tienda de APIs</string>
+    <string name="api_marketplace_search_hint">Buscar APIs</string>
+    <string name="api_marketplace_no_matches">No hay APIs coincidentes</string>
     <string name="api_marketplace_subtitle">APIs de banners compartidas</string>
     <string name="api_marketplace_empty">No hay nada disponible ahora mismo</string>
     <string name="api_marketplace_error">No se pudo cargar la tienda</string>

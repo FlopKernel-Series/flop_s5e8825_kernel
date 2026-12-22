@@ -116,7 +116,7 @@ For example, once an app is allowed Root, the non-Root Profile's "unmount module
 
 3. **Confirm the current boot method**
 
-   The home screen should state whether the current mode is LKM, Built-In, Jailbreak mode, or safe mode. The Manager APK opening does not mean the driver is loaded or the Manager is trusted.
+   If you changed the [Fun badge](/en/theme/theme-use/#fun-badge), set it back to **Automatic** before checking the home screen for LKM, Built-In, Jailbreak mode, or safe mode. The Manager APK opening does not mean the driver is loaded or the Manager is trusted.
 
 4. **Confirm the Manager identity and version**
 

@@ -52,8 +52,10 @@ import me.weishu.kernelsu.data.backup.WEBDAV_PASSWORD_SECRET_KEY
 import me.weishu.kernelsu.data.backup.webdav.OkHttpWebDavTransport
 import me.weishu.kernelsu.data.backup.webdav.WebDavBrowser
 import me.weishu.kernelsu.data.backup.webdav.WebDavEntry
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.ksuApp
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.material.ExpressiveDialog
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.SegmentedColumn
@@ -66,10 +68,10 @@ import me.weishu.kernelsu.ui.navigation3.Route
 import okhttp3.Credentials
 
 /** How a remote file can be previewed. */
-private enum class WebDavPreviewKind { TEXT, IMAGE, BINARY }
+internal enum class WebDavPreviewKind { TEXT, IMAGE, BINARY }
 
 /** At most 128 KiB is pulled for a text preview; enough for JSON/scripts without janking the UI. */
-private const val PREVIEW_LIMIT = 128L * 1024
+internal const val PREVIEW_LIMIT = 128L * 1024
 
 private val BrowserGroupModifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
 
@@ -106,6 +108,25 @@ fun WebDavBrowserScreen(path: String) {
             onSuccess = { entries = it; error = null },
             onFailure = { entries = emptyList(); error = it.message ?: it.toString() },
         )
+    }
+
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        WebDavBrowserCoui(
+            path = path,
+            entries = entries,
+            error = error,
+            browser = browser,
+            authorization = authorization,
+            onBack = { navigator.pop() },
+            onRefresh = { refresh++ },
+            onOpenFolder = { navigator.push(Route.WebDavBrowser(it)) },
+            onDelete = { entry ->
+                scope.launch {
+                    browser.delete(entry.relativePath).onSuccess { refresh++ }
+                }
+            },
+        )
+        return
     }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
@@ -287,16 +308,16 @@ private fun WebDavPreviewDialog(
     )
 }
 
-private fun previewKindOf(name: String): WebDavPreviewKind = when (name.substringAfterLast('.', "").lowercase()) {
+internal fun previewKindOf(name: String): WebDavPreviewKind = when (name.substringAfterLast('.', "").lowercase()) {
     "json", "txt", "xml", "md", "log", "sh", "prop", "cfg", "ini", "yaml", "yml", "toml" -> WebDavPreviewKind.TEXT
     "png", "jpg", "jpeg", "webp", "gif", "bmp" -> WebDavPreviewKind.IMAGE
     else -> WebDavPreviewKind.BINARY
 }
 
-private fun folderTitle(path: String, root: String): String =
+internal fun folderTitle(path: String, root: String): String =
     path.trim('/').substringAfterLast('/').ifEmpty { root }
 
-private fun describe(entry: WebDavEntry): String {
+internal fun describe(entry: WebDavEntry): String {
     val size = formatSize(entry.sizeBytes)
     val modified = entry.lastModifiedEpochMs?.let {
         PREVIEW_DATE.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
@@ -304,7 +325,7 @@ private fun describe(entry: WebDavEntry): String {
     return if (modified != null) "$size · $modified" else size
 }
 
-private fun formatSize(bytes: Long): String = when {
+internal fun formatSize(bytes: Long): String = when {
     bytes >= 1 shl 30 -> "%.1f GiB".format(bytes.toDouble() / (1 shl 30))
     bytes >= 1 shl 20 -> "%.1f MiB".format(bytes.toDouble() / (1 shl 20))
     bytes >= 1 shl 10 -> "%.1f KiB".format(bytes.toDouble() / (1 shl 10))

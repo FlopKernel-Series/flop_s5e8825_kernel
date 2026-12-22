@@ -32,6 +32,8 @@ object NavModeConfig {
 
     private const val PREFS = "settings"
     private const val KEY_MODE = "nav_mode"
+    private const val KEY_PAGE_SWIPE = "nav_page_swipe"
+    private const val KEY_HIDE_LABELS = "nav_hide_labels"
     private const val KEY_LEGACY_FLOATING = "floating_bar_enabled"
 
     private val prefs get() = ksuApp.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -52,6 +54,22 @@ object NavModeConfig {
         }
         set(value) {
             prefs.edit { putString(KEY_MODE, value.storageValue) }
+            _revision.value++
+        }
+
+    /** Whether swiping the content switches top-level pages. Off leaves the navigation bar as the only way. */
+    var pageSwipe: Boolean
+        get() = prefs.getBoolean(KEY_PAGE_SWIPE, false)
+        set(value) {
+            prefs.edit { putBoolean(KEY_PAGE_SWIPE, value) }
+            _revision.value++
+        }
+
+    /** Hide the titles on the bottom navigation bar and show icons only. */
+    var hideLabels: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_LABELS, true)
+        set(value) {
+            prefs.edit { putBoolean(KEY_HIDE_LABELS, value) }
             _revision.value++
         }
 }

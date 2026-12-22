@@ -29,6 +29,28 @@ class ThemePreviewTest {
     }
 
     @Test
+    fun `wallpaper dim follows dual day and night values`() {
+        val dim = previewWallpaperDim(
+            JSONObject()
+                .put("backgroundDim", 0.1)
+                .put("isDualBackgroundDimEnabled", true)
+                .put("backgroundDayDim", 0.05)
+                .put("backgroundNightDim", 0.6),
+        )
+
+        assertEquals(0.05f, dim.effectiveDim(false), 0.0001f)
+        assertEquals(0.6f, dim.effectiveDim(true), 0.0001f)
+    }
+
+    @Test
+    fun `wallpaper dim falls back to the single value without dual mode`() {
+        val dim = previewWallpaperDim(JSONObject().put("backgroundDim", 0.4))
+
+        assertEquals(0.4f, dim.effectiveDim(false), 0.0001f)
+        assertEquals(0.4f, dim.effectiveDim(true), 0.0001f)
+    }
+
+    @Test
     fun `title media comes from the package values`() {
         val image = File("title_image.webp")
         val media = previewVisualMedia(

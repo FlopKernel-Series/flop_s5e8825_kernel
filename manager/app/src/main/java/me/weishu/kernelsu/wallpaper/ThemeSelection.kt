@@ -72,8 +72,10 @@ internal fun themePartsIn(json: JSONObject, stems: Set<String>, assetBases: Set<
             "colorContrast",
         ).any(json::has)
     ) add(ThemePart.COLORS)
-    if (listOf("nightModeEnabled", "nightModeFollowSys", "statsTopLayout", "isListWorkingCardModeHidden")
-            .any(json::has)
+    if (listOf(
+            "nightModeEnabled", "nightModeFollowSys", "statsTopLayout", "isListWorkingCardModeHidden",
+            ThemeSettingsMapping.KEY_UI_STYLE,
+        ).any(json::has)
     ) add(ThemePart.INTERFACE)
     if (json.has("appLanguage")) add(ThemePart.LANGUAGE)
 }

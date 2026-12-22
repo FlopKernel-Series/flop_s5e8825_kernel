@@ -4,9 +4,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import me.weishu.kernelsu.ui.component.material.SegmentedListItem
-import me.weishu.kernelsu.ui.component.material.SegmentedSliderItem
-import me.weishu.kernelsu.ui.component.material.SegmentedSwitchItem
+import me.weishu.kernelsu.ui.component.settings.SettingsItem
+import me.weishu.kernelsu.ui.component.settings.SettingsSlider
+import me.weishu.kernelsu.ui.component.settings.SettingsSwitch
 import me.weishu.kernelsu.ui.component.material.snapToPercent
 import me.weishu.kernelsu.ui.screen.home.LocalHomeLayoutStyle
 import me.weishu.kernelsu.wallpaper.surface.SurfaceConfig
@@ -81,7 +81,7 @@ fun surfaceRows(
                 val checked = row.field?.let { config.toggle(it) }
                     ?: row.flag?.let { config.hasFlag(it) }
                     ?: false
-                SegmentedSwitchItem(
+                SettingsSwitch(
                     icon = row.icon,
                     title = stringResource(row.titleRes),
                     summary = row.summaryRes?.let { stringResource(it) },
@@ -94,7 +94,7 @@ fun surfaceRows(
             }
 
             is SurfaceSliderRow -> add {
-                SegmentedSliderItem(
+                SettingsSlider(
                     icon = row.icon,
                     title = stringResource(row.titleRes),
                     value = config.scalar(row.field),
@@ -108,7 +108,7 @@ fun surfaceRows(
             is SurfaceScalarRow -> {
                 if (config.toggle(row.dualField)) {
                     add {
-                        SegmentedSliderItem(
+                        SettingsSlider(
                             icon = row.dayNightIcon,
                             title = stringResource(row.dayTitleRes),
                             value = config.scalar(row.dayField),
@@ -119,7 +119,7 @@ fun surfaceRows(
                         )
                     }
                     add {
-                        SegmentedSliderItem(
+                        SettingsSlider(
                             icon = row.dayNightIcon,
                             title = stringResource(row.nightTitleRes),
                             value = config.scalar(row.nightField),
@@ -131,7 +131,7 @@ fun surfaceRows(
                     }
                 } else {
                     add {
-                        SegmentedSliderItem(
+                        SettingsSlider(
                             icon = row.singleIcon,
                             title = stringResource(row.singleTitleRes),
                             value = config.scalar(row.singleField),
@@ -146,7 +146,7 @@ fun surfaceRows(
 
             is SurfaceImageRow -> {
                 add {
-                    SegmentedListItem(
+                    SettingsItem(
                         onClick = callbacks.onPickImage,
                         headlineContent = {
                             Text(
@@ -160,7 +160,7 @@ fun surfaceRows(
                 }
                 if (config.hasImage) {
                     add {
-                        SegmentedListItem(
+                        SettingsItem(
                             onClick = callbacks.onClearImage,
                             headlineContent = { Text(stringResource(row.clearTitleRes)) },
                             leadingContent = { Icon(row.clearIcon, null) },

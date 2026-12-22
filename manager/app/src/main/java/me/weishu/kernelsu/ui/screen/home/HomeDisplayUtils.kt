@@ -1,18 +1,28 @@
 package me.weishu.kernelsu.ui.screen.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import me.weishu.kernelsu.ui.theme.FolkType
 import java.util.Locale
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.CpuFrequency
+import me.weishu.kernelsu.ui.component.statustag.StatusTag
 
 /** The gap between the tiles of every multi-column home layout. */
 internal val TileSpacing = 16.dp
@@ -79,6 +89,27 @@ internal fun workingModeLabel(state: HomeUiState): String = when {
     state.lkmMode == true -> "LKM"
     state.lkmMode == false -> "Built-In"
     else -> ""
+}
+
+@Composable
+internal fun HomeModeBadge(label: String) {
+    if (isCouiHomeSkin()) {
+        Text(
+            text = label,
+            style = FolkType.Caption.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.primary)
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+        )
+        return
+    }
+    StatusTag(
+        label = label,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        backgroundColor = MaterialTheme.colorScheme.primary,
+    )
 }
 
 /** The localised SELinux state, shared by the facts card and the layouts that show it inline. */

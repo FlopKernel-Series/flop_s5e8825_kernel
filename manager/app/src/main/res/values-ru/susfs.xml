@@ -33,6 +33,10 @@
     <string name="susfs_uname">Подмена uname</string>
     <string name="susfs_cmdline">Подмена cmdline / bootconfig</string>
     <string name="susfs_add_rule">Добавить правило</string>
+    <string name="susfs_app_path_add">Добавить пути приложений</string>
+    <string name="susfs_app_path_hint">Скрыть внешние каталоги данных</string>
+    <string name="susfs_app_path_selected">Выбрано приложений: %1$d</string>
+    <string name="susfs_app_path_scope">Добавляет пути /sdcard и /data/media в Android/data для каждого выбранного приложения.</string>
     <string name="susfs_batch_add">Добавить несколько правил</string>
     <string name="susfs_batch_hint">Введите один абсолютный путь в каждой строке. Файлы сохраняются вместе после того, как каждая строка проходит проверку.</string>
     <string name="susfs_batch_redirect_hint">Введите одну пару источник -&gt; пункт назначения в каждой строке. Каждая пара использует выбранную область перенаправления.</string>

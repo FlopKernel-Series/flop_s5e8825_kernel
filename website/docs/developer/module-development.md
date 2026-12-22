@@ -192,6 +192,7 @@ MODDIR=${0%/*}
 
 | 阶段 | 文件 | 是否等待 | 适用场景 |
 | --- | --- | --- | --- |
+| `emulated-soft-reboot` | `emulated-soft-reboot.sh` | 是，整阶段共享约 5 秒 | 仅软重启：停止用户空间前清理守护进程与资源 |
 | `post-fs-data` | `post-fs-data.sh` | 是，有超时预算 | 必须尽早执行的数据准备 |
 | `post-mount` | `post-mount.sh` | 与前一阶段共享预算 | 需要模块文件视图已建立后的操作 |
 | `service` | `service.sh` | 否，后台派发 | 服务启动、常驻进程 |
@@ -204,6 +205,27 @@ MODDIR=${0%/*}
 普通模块之间的脚本顺序没有稳定的全局排序保证。元模块的阶段脚本会先于普通模块执行。模块之间需要协作时，应使用明确的标记文件、超时和幂等逻辑，不能依赖安装目录的遍历顺序。
 
 安全模式下，`ksud` 会跳过 common/module 启动脚本并停用模块。把“安全模式没有执行”误判成脚本损坏，会得到错误结论。
+
+## 软重启
+
+管理器里的**软重启**或 `ksud soft-reboot` 只重启 Android 用户空间，不重启内核。它会让待生效的模块安装、更新、卸载和启用/禁用变更落地，在越狱（late-load）模式下同样可用。
+
+执行的顺序是：
+
+1. 把 `sys.boot_completed` 重置为 0
+2. 执行 `emulated-soft-reboot` 阶段（阻塞，整阶段共享约 5 秒）
+3. 停止 Android 用户空间并等待服务退出
+4. 执行 `post-fs-data` 阶段（模块更新/卸载、`sepolicy.rule`、`post-fs-data.sh`、`system.prop`、挂载阶段脚本）
+5. 启动 Android 用户空间并执行 `service` 阶段
+6. 等待 `sys.boot_completed`，再执行 `boot-completed` 阶段
+
+`init` 进程不会重启，因此 `preinit`、`initrc` 注入和内核模块加载都不会重新执行；已经加载的 `sepolicy.rule` 仍留在内核里，只会在其后追加新规则。要更换内核模块或修改 preinit 资源，必须完整重启。
+
+### emulated-soft-reboot.sh
+
+模块可以提供 `emulated-soft-reboot.sh`，在停止用户空间服务和重新执行 `post-fs-data` 之前完成清理，例如停掉守护进程或释放资源。通用脚本放在 `/data/adb/emulated-soft-reboot.d/`，同样需要可执行权限。
+
+执行顺序与其他阶段一致：`emulated-soft-reboot.d/` → 元模块 → 已启用模块。整阶段共享约 5 秒预算，超时后 `ksud` 停止等待并继续软重启，不会杀掉仍在运行的脚本。安全模式下该阶段会被跳过。
 
 ## 模块目录中的其他入口
 

@@ -1,28 +1,17 @@
 package me.weishu.kernelsu.ui.screen.umount
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LayersClear
-import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -37,9 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -47,40 +34,50 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.umount.UmountPath
 import me.weishu.kernelsu.data.umount.UmountPathError
-import me.weishu.kernelsu.data.umount.UmountPathSource
 import me.weishu.kernelsu.data.umount.UmountPathsData
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
+import me.weishu.kernelsu.ui.component.material.FolkAlertDialog
 import me.weishu.kernelsu.ui.component.material.SegmentedColumn
 import me.weishu.kernelsu.ui.component.material.SegmentedListItem
-import me.weishu.kernelsu.ui.component.material.TonalCard
 import me.weishu.kernelsu.ui.component.material.TopBarBackButton
 import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
-import me.weishu.kernelsu.ui.component.settings.SettingsCategory
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
-import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.viewmodel.UmountPathsNotice
 import me.weishu.kernelsu.ui.viewmodel.UmountPathsUiState
 import me.weishu.kernelsu.ui.viewmodel.UmountPathsViewModel
-import me.weishu.kernelsu.wallpaper.WallpaperSurfaceRole
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UmountPathsScreen() {
     val viewModel = viewModel<UmountPathsViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
+
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        UmountPathsCoui(
+            state = state,
+            onRefresh = viewModel::refresh,
+            onAdd = viewModel::add,
+            onDelete = viewModel::delete,
+            onClear = viewModel::clear,
+        )
+        return
+    }
+
     val navigator = LocalNavigator.current
     val scrollBehavior = TopAppBarDefaults
         .exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     var showAdd by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<UmountPath?>(null) }
     var pendingClear by remember { mutableStateOf(false) }
-
-    LifecycleResumeEffect(Unit) {
-        viewModel.refresh()
-        onPauseOrDispose { }
-    }
 
     ExpressiveScaffold(
         topBar = {
@@ -106,24 +103,12 @@ fun UmountPathsScreen() {
                 .padding(inner)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .padding(PaddingValues(16.dp)),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = 16.dp),
         ) {
-            IntroCard()
-            ConditionsSection(
-                onOpenFunctionSettings = {
-                    val functionSettings =
-                        Route.SettingsCategory(SettingsCategory.FUNCTION.key)
-                    if (functionSettings in navigator.backStack) {
-                        navigator.popUntil { it == functionSettings }
-                    } else {
-                        navigator.push(functionSettings)
-                    }
-                },
-            )
-            StatusSection(state, viewModel)
-            PathsSection(
+            RulesSection(
                 state = state,
+                onRefresh = viewModel::refresh,
                 onAdd = { showAdd = true },
                 onDelete = { pendingDelete = it },
                 onClear = { pendingClear = true },
@@ -141,202 +126,37 @@ fun UmountPathsScreen() {
         )
     }
     pendingDelete?.let { entry ->
-        AlertDialog(
+        FolkAlertDialog(
+            title = stringResource(R.string.umount_paths_delete_title),
             onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.umount_paths_delete_title)) },
-            text = { Text(stringResource(R.string.umount_paths_delete_body, entry.path)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingDelete = null
-                        viewModel.delete(entry.path)
-                    }
-                ) {
-                    Text(stringResource(R.string.umount_paths_delete))
-                }
+            message = stringResource(R.string.umount_paths_delete_body, entry.path),
+            confirmText = stringResource(R.string.umount_paths_delete),
+            onConfirm = {
+                pendingDelete = null
+                viewModel.delete(entry.path)
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+            destructive = true,
+            dismissText = stringResource(android.R.string.cancel),
         )
     }
     if (pendingClear) {
-        AlertDialog(
+        FolkAlertDialog(
+            title = stringResource(R.string.umount_paths_clear_title),
             onDismissRequest = { pendingClear = false },
-            title = { Text(stringResource(R.string.umount_paths_clear_title)) },
-            text = { Text(stringResource(R.string.umount_paths_clear_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingClear = false
-                        viewModel.clear()
-                    }
-                ) {
-                    Text(stringResource(R.string.umount_paths_clear_confirm))
-                }
+            message = stringResource(R.string.umount_paths_clear_body),
+            confirmText = stringResource(R.string.umount_paths_clear_confirm),
+            onConfirm = {
+                pendingClear = false
+                viewModel.clear()
             },
-            dismissButton = {
-                TextButton(onClick = { pendingClear = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+            destructive = true,
+            dismissText = stringResource(android.R.string.cancel),
         )
     }
 }
 
 @Composable
-private fun IntroCard() {
-    TonalCard(
-        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        wallpaperRole = WallpaperSurfaceRole.Group,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Icon(imageVector = Icons.Filled.Info, contentDescription = null)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.umount_paths_intro_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = stringResource(R.string.umount_paths_intro_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ConditionsSection(onOpenFunctionSettings: () -> Unit) {
-    TonalCard {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.umount_paths_conditions_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            ConditionRow(
-                icon = Icons.Filled.PowerSettingsNew,
-                title = R.string.umount_paths_condition_kernel,
-                summary = R.string.umount_paths_condition_kernel_summary,
-                action = R.string.umount_paths_open_settings,
-                onAction = onOpenFunctionSettings,
-            )
-            ConditionRow(
-                icon = Icons.AutoMirrored.Filled.Rule,
-                title = R.string.umount_paths_condition_profile,
-                summary = R.string.umount_paths_condition_profile_summary,
-            )
-            ConditionRow(
-                icon = Icons.Filled.Folder,
-                title = R.string.umount_paths_condition_mountpoint,
-                summary = R.string.umount_paths_condition_mountpoint_summary,
-            )
-            ConditionRow(
-                icon = Icons.Filled.RestartAlt,
-                title = R.string.umount_paths_condition_restart,
-                summary = R.string.umount_paths_condition_restart_summary,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ConditionRow(
-    icon: ImageVector,
-    @StringRes title: Int,
-    @StringRes summary: Int,
-    @StringRes action: Int? = null,
-    onAction: (() -> Unit)? = null,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = stringResource(title),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                text = stringResource(summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (action != null && onAction != null) {
-                TextButton(
-                    onClick = onAction,
-                    contentPadding = PaddingValues(horizontal = 0.dp),
-                ) {
-                    Text(stringResource(action))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusSection(state: UmountPathsUiState, viewModel: UmountPathsViewModel) {
-    if (!state.readError && state.kernelSupported && state.configReadable && state.notice == null) return
-    SegmentedColumn(title = stringResource(R.string.umount_paths_status)) {
-        item(visible = !state.kernelSupported) {
-            Message(stringResource(R.string.umount_paths_kernel_unsupported))
-        }
-        item(visible = !state.configReadable) {
-            Message(stringResource(R.string.umount_paths_config_unreadable))
-        }
-        item(visible = state.readError) {
-            Message(stringResource(R.string.umount_paths_read_failed))
-        }
-        item(visible = state.actionError) {
-            Message(stringResource(R.string.umount_paths_action_failed))
-        }
-        item(visible = state.notice != null) {
-            Message(noticeText(state.notice))
-        }
-        item(visible = state.readError || !state.kernelSupported || !state.configReadable) {
-            SegmentedListItem(
-                headlineContent = { Text(stringResource(R.string.umount_paths_refresh)) },
-                leadingContent = { Icon(Icons.Filled.Refresh, null) },
-                onClick = viewModel::refresh,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Message(text: String) {
-    SegmentedListItem(
-        headlineContent = { Text(text) },
-        enabled = false,
-        onClick = {},
-    )
-}
-
-@Composable
-private fun noticeText(notice: UmountPathsNotice?): String = stringResource(
+internal fun noticeText(notice: UmountPathsNotice?): String = stringResource(
     when (notice) {
         UmountPathsNotice.ADDED -> R.string.umount_paths_added
         UmountPathsNotice.DELETED -> R.string.umount_paths_deleted
@@ -346,20 +166,26 @@ private fun noticeText(notice: UmountPathsNotice?): String = stringResource(
 )
 
 @Composable
-private fun PathsSection(
+private fun RulesSection(
     state: UmountPathsUiState,
+    onRefresh: () -> Unit,
     onAdd: () -> Unit,
     onDelete: (UmountPath) -> Unit,
     onClear: () -> Unit,
 ) {
-    SegmentedColumn(title = stringResource(R.string.umount_paths_custom_section)) {
+    val messages = buildList {
+        if (!state.kernelSupported) add(stringResource(R.string.umount_paths_kernel_unsupported))
+        if (!state.configReadable) add(stringResource(R.string.umount_paths_config_unreadable))
+        if (state.readError) add(stringResource(R.string.umount_paths_read_failed))
+        if (state.actionError) add(stringResource(R.string.umount_paths_action_failed))
+        state.notice?.let { add(noticeText(it)) }
+    }
+
+    SegmentedColumn {
         if (state.custom.isEmpty()) {
             item {
                 SegmentedListItem(
                     headlineContent = { Text(stringResource(R.string.umount_paths_custom_empty)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.umount_paths_custom_empty_summary))
-                    },
                     leadingContent = { Icon(Icons.Filled.Add, null) },
                     enabled = state.canWrite,
                     onClick = onAdd,
@@ -378,53 +204,36 @@ private fun PathsSection(
             item {
                 SegmentedListItem(
                     headlineContent = { Text(stringResource(R.string.umount_paths_clear)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.umount_paths_clear_summary))
-                    },
                     leadingContent = { Icon(Icons.Filled.DeleteSweep, null) },
                     enabled = state.canWrite,
                     onClick = onClear,
                 )
             }
         }
-    }
-
-    SegmentedColumn(title = stringResource(R.string.umount_paths_module_section)) {
-        if (state.kernelEntries.isEmpty()) {
-            item {
-                Message(stringResource(R.string.umount_paths_module_empty))
-            }
-        } else {
-            state.kernelEntries.forEach { entry ->
-                item { PathRow(entry = entry, actionable = false, onClick = {}) }
-            }
+        item(visible = state.readError || !state.kernelSupported || !state.configReadable) {
+            SegmentedListItem(
+                headlineContent = { Text(stringResource(R.string.umount_paths_refresh)) },
+                leadingContent = { Icon(Icons.Filled.Refresh, null) },
+                onClick = onRefresh,
+            )
         }
     }
 
-    if (state.unknown.isNotEmpty()) {
-        SegmentedColumn(title = stringResource(R.string.umount_paths_unknown_section)) {
-            state.unknown.forEach { entry ->
-                item { PathRow(entry = entry, actionable = false, onClick = {}) }
-            }
-        }
+    if (messages.isNotEmpty()) {
+        Text(
+            text = messages.joinToString("\n\n"),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
 private fun PathRow(entry: UmountPath, actionable: Boolean, onClick: () -> Unit) {
-    val source = when (entry.source) {
-        UmountPathSource.CUSTOM -> R.string.umount_paths_source_custom
-        UmountPathSource.KERNEL -> R.string.umount_paths_source_module
-        UmountPathSource.UNKNOWN -> R.string.umount_paths_source_unknown
-    }
     SegmentedListItem(
         headlineContent = { Text(entry.path) },
-        supportingContent = {
-            Text(
-                stringResource(source) + " · " +
-                    flagsText(entry.flags)
-            )
-        },
+        supportingContent = { Text(flagsText(entry.flags)) },
         leadingContent = { Icon(Icons.Filled.LayersClear, null) },
         trailingContent = if (actionable) {
             {
@@ -442,7 +251,7 @@ private fun PathRow(entry: UmountPath, actionable: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun flagsText(flags: Int): String = stringResource(
+internal fun flagsText(flags: Int): String = stringResource(
     when (flags) {
         0 -> R.string.umount_paths_flags_standard
         UmountPathsData.MNT_DETACH -> R.string.umount_paths_flags_detach
@@ -456,57 +265,37 @@ private fun AddPathDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
     val validation = path.takeIf(String::isNotEmpty)?.let(UmountPathsData::validatePath)
     val errorRes = validation?.let(::validationResource)
 
-    AlertDialog(
+    FolkAlertDialog(
+        title = stringResource(R.string.umount_paths_add_title),
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.umount_paths_add_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.umount_paths_add_summary))
-                OutlinedTextField(
-                    value = path,
-                    onValueChange = { path = it },
-                    label = { Text(stringResource(R.string.umount_paths_path_label)) },
-                    singleLine = true,
-                    isError = errorRes != null,
-                    supportingText = {
-                        Text(
-                            errorRes?.let { stringResource(it) }
-                                ?: stringResource(R.string.umount_paths_path_hint)
-                        )
-                    },
-                )
-                Text(
-                    text = stringResource(R.string.umount_paths_remove_mode),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Text(
-                    text = stringResource(R.string.umount_paths_flags_detach),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    text = stringResource(R.string.umount_paths_flags_detach_summary),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onAdd(path) },
-                enabled = path.isNotEmpty() && validation == null,
-            ) {
-                Text(stringResource(R.string.umount_paths_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
+        confirmText = stringResource(R.string.umount_paths_save),
+        onConfirm = { onAdd(path) },
+        confirmEnabled = path.isNotEmpty() && validation == null,
+        dismissText = stringResource(android.R.string.cancel),
+        content = {
+            OutlinedTextField(
+                value = path,
+                onValueChange = { path = it },
+                label = { Text(stringResource(R.string.umount_paths_path_label)) },
+                singleLine = true,
+                isError = errorRes != null,
+                supportingText = errorRes?.let {
+                    { Text(stringResource(it)) }
+                },
+            )
+            Text(
+                text = stringResource(R.string.umount_paths_remove_mode),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Text(
+                text = stringResource(R.string.umount_paths_flags_detach),
+                style = MaterialTheme.typography.bodyLarge,
+            )
         },
     )
 }
 
-private fun validationResource(error: UmountPathError): Int =
+internal fun validationResource(error: UmountPathError): Int =
     when (error) {
         UmountPathError.NOT_ABSOLUTE -> R.string.umount_path_invalid_absolute
         UmountPathError.ROOT -> R.string.umount_path_invalid_root

@@ -43,6 +43,8 @@
     <string name="module_banner_reset">إعادة تعيين</string>
 
     <string name="api_marketplace_title">متجر واجهات البرمجة</string>
+    <string name="api_marketplace_search_hint">البحث في الواجهات</string>
+    <string name="api_marketplace_no_matches">لا توجد واجهات مطابقة</string>
     <string name="api_marketplace_subtitle">واجهات لافتات مشتركة</string>
     <string name="api_marketplace_empty">لا يوجد شيء متاح الآن</string>
     <string name="api_marketplace_error">تعذّر تحميل المتجر</string>

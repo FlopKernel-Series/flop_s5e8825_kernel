@@ -217,7 +217,8 @@ android14-5.15
 android14-6.1
 android15-6.6
 android16-6.12
-android17-6.18
+android17-6.18-kg5
+android17-6.18-kg6
 ```
 
 当前 CI 管理器目标包括 `arm64-v8a`、`x86_64` 和 `riscv64` 的 `ksud` 构建。Sui 与 FolkZygisk 没有 `riscv64` 载荷；KernelSU/NoMount 模块发布矩阵当前针对 aarch64 与 x86_64。

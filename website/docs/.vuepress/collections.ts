@@ -40,6 +40,12 @@ export const docsSidebar: ThemeSidebarItem[] = [
             badge: { text: '推荐', type: 'tip' },
           },
           {
+            text: '在线修补',
+            link: '/guide/online/',
+            icon: 'ri:computer-line',
+            badge: { text: '浏览器', type: 'info' },
+          },
+          {
             text: 'Built-In',
             link: '/guide/install/built-in/',
             icon: 'ri:code-box-line',
@@ -797,6 +803,12 @@ export const enDocsSidebar: ThemeSidebarItem[] = [
             link: '/en/guide/install/lkm/',
             icon: 'ri:download-line',
             badge: { text: 'Recommended', type: 'tip' },
+          },
+          {
+            text: 'Online Patching',
+            link: '/en/guide/online/',
+            icon: 'ri:computer-line',
+            badge: { text: 'Browser', type: 'info' },
           },
           {
             text: 'Built-In',

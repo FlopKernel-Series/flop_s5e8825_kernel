@@ -1043,5 +1043,5 @@ int send_control_command(enum rezygiskd_command cmd) {
 
   close(sockfd);
 
-  return nsend != sizeof(struct rzd_msg_header) ? -1 : 0;
+  return nsend != (ssize_t)sizeof(struct rzd_msg_header) ? -1 : 0;
 }

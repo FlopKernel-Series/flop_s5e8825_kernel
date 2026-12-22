@@ -12,9 +12,9 @@ copyright:
 
 # Circle Theme Overview
 
-<Badge text="Default layout" type="tip" /> <Badge text="Single-column card flow" type="info" /> <Badge text="No dedicated card surface" type="warning" />
+<Badge text="Single-column card flow" type="info" /> <Badge text="No dedicated card surface" type="warning" />
 
-CircleUI is the default home layout of FinaSU, with the token `circle`. It arranges status, counts, system facts and the bottom card in a single column, focusing on a clear information hierarchy rather than the largest number of information blocks.
+CircleUI uses the token `circle`. It arranges status, counts, system facts and the bottom card in a single column, focusing on a clear information hierarchy rather than the largest number of information blocks.
 
 ## Home Screen Structure
 

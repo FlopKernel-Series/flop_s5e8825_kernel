@@ -55,8 +55,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.SuiApp
+import me.weishu.kernelsu.data.model.LayoutVariant
 import me.weishu.kernelsu.data.model.SuiMode
 import me.weishu.kernelsu.data.sui.SuiAdbRootMode
+import me.weishu.kernelsu.ui.LocalLayoutVariant
 import me.weishu.kernelsu.ui.component.AppIconImage
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.FolkIconButton
@@ -65,6 +67,7 @@ import me.weishu.kernelsu.ui.component.material.SegmentedColumn
 import me.weishu.kernelsu.ui.component.material.SegmentedItem
 import me.weishu.kernelsu.ui.component.material.SegmentedListItem
 import me.weishu.kernelsu.ui.component.material.TopBarBackButton
+import me.weishu.kernelsu.ui.component.material.rememberSearchAppBarScrollBehavior
 import me.weishu.kernelsu.ui.component.statustag.StatusTag
 import me.weishu.kernelsu.ui.viewmodel.SuiPermissionsUiState
 
@@ -100,6 +103,8 @@ fun SuiPermissionsMaterial(
     val searchListState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val m3eLayout = LocalLayoutVariant.current == LayoutVariant.M3E
+    val searchBarScrollBehavior = rememberSearchAppBarScrollBehavior(scrollBehavior)
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     val statusMessage = when {
@@ -112,10 +117,12 @@ fun SuiPermissionsMaterial(
     ExpressiveScaffold(
         topBar = {
             SearchAppBar(
-                largeTitle = true,
-                topSearch = true,
-                scrollBehavior = scrollBehavior,
+                largeTitle = m3eLayout,
+                topSearch = !m3eLayout,
+                collapsibleSearch = m3eLayout,
+                scrollBehavior = if (m3eLayout) searchBarScrollBehavior else null,
                 snackbarHostState = snackbarHostState,
+                searchPlaceholder = stringResource(R.string.sui_permissions_search),
                 title = { Text(stringResource(R.string.sui_api_title)) },
                 searchText = uiState.search,
                 onSearchTextChange = actions.onSearchTextChange,
@@ -235,9 +242,13 @@ fun SuiPermissionsMaterial(
         ) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                modifier = if (m3eLayout) {
+                    Modifier
+                        .fillMaxSize()
+                        .nestedScroll(searchBarScrollBehavior.nestedScrollConnection)
+                } else {
+                    Modifier.fillMaxSize()
+                },
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 contentPadding = PaddingValues(
                     start = 16.dp,
@@ -315,7 +326,7 @@ fun SuiPermissionsMaterial(
 
 /** The Sui channel reports its own failures as codes; anything else is shown as it arrived. */
 @Composable
-private fun suiErrorText(message: String): String = when {
+internal fun suiErrorText(message: String): String = when {
     message == "sui_bridge_unavailable" -> stringResource(R.string.sui_error_bridge)
     message.startsWith("sui_no_") -> stringResource(R.string.sui_error_no_value)
     message == "sui_setting_rejected" -> stringResource(R.string.sui_error_rejected)

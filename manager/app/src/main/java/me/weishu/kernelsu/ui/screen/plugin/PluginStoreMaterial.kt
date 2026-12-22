@@ -52,13 +52,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.LayoutVariant
 import me.weishu.kernelsu.data.pluginstore.StorePlugin
+import me.weishu.kernelsu.ui.LocalLayoutVariant
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.FolkFilledTonalButton
 import me.weishu.kernelsu.ui.component.material.SearchAppBar
 import me.weishu.kernelsu.ui.component.material.SnackBarHost
 import me.weishu.kernelsu.ui.component.material.TonalCard
 import me.weishu.kernelsu.ui.component.material.TopBarBackButton
+import me.weishu.kernelsu.ui.component.material.rememberSearchAppBarScrollBehavior
 
 /**
  * The online catalogue. It only lists packages and installs them as they come,
@@ -76,6 +79,8 @@ fun PluginStoreMaterial(
     val searchListState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val m3eLayout = LocalLayoutVariant.current == LayoutVariant.M3E
+    val searchBarScrollBehavior = rememberSearchAppBarScrollBehavior(scrollBehavior)
 
     LaunchedEffect(uiState.error) {
         val message = uiState.error ?: return@LaunchedEffect
@@ -95,11 +100,15 @@ fun PluginStoreMaterial(
         topBar = {
             SearchAppBar(
                 snackbarHostState = snackbarHostState,
+                largeTitle = m3eLayout,
+                topSearch = !m3eLayout,
+                collapsibleSearch = m3eLayout,
+                searchPlaceholder = stringResource(R.string.plugin_search_hint),
                 title = { Text(text = stringResource(R.string.plugin_store)) },
                 searchText = uiState.searchText,
                 onSearchTextChange = actions.onSearchTextChange,
                 onClearClick = actions.onClearSearch,
-                scrollBehavior = scrollBehavior,
+                scrollBehavior = if (m3eLayout) searchBarScrollBehavior else null,
                 navigationIcon = {
                     TopBarBackButton(onClick = actions.onBack)
                 },
@@ -166,9 +175,13 @@ fun PluginStoreMaterial(
                     installing = uiState.installing,
                     listState = listState,
                     bottomPadding = 0.dp,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    modifier = if (m3eLayout) {
+                        Modifier
+                            .fillMaxSize()
+                            .nestedScroll(searchBarScrollBehavior.nestedScrollConnection)
+                    } else {
+                        Modifier.fillMaxSize()
+                    },
                     onInstall = actions.onInstall,
                 )
             }

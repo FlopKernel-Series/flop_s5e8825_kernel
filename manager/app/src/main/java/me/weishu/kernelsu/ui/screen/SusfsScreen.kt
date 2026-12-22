@@ -2,19 +2,12 @@ package me.weishu.kernelsu.ui.screen
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
@@ -24,13 +17,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,18 +32,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.susfs.SusfsCapabilityState
-import me.weishu.kernelsu.data.susfs.SusfsInputs
 import me.weishu.kernelsu.data.susfs.SusfsErrorKind
+import me.weishu.kernelsu.data.susfs.SusfsInputs
 import me.weishu.kernelsu.data.susfs.SusfsStatus
 import me.weishu.kernelsu.data.susfs.susfsErrorKind
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.material.*
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
-import me.weishu.kernelsu.ui.theme.FolkMotion
-import me.weishu.kernelsu.ui.theme.FolkShape
 import me.weishu.kernelsu.ui.viewmodel.SusfsUiState
 import me.weishu.kernelsu.ui.viewmodel.SusfsViewModel
-import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
@@ -90,17 +80,48 @@ internal fun susfsControllerHintResource(status: SusfsStatus): Int = when {
     else -> R.string.susfs_ownership_unconfirmed
 }
 
-private val susfsPages = listOf(R.string.susfs_overview, R.string.susfs_settings,
+internal fun susfsOwnershipMessageResource(action: String): Int = when (action) {
+    "confirm" -> R.string.susfs_owner_confirm_message
+    "cancel" -> R.string.susfs_owner_cancel_message
+    else -> R.string.susfs_owner_switch_message
+}
+
+internal val susfsPages = listOf(R.string.susfs_overview, R.string.susfs_settings,
     R.string.susfs_tab_paths, R.string.susfs_tab_spoof, R.string.susfs_tab_redirect, R.string.susfs_tab_extensions)
+
+internal data class SusfsShellState(
+    val draft: String? = null,
+    val draftPreview: String? = null,
+    val draftWarnings: String? = null,
+    val confirmApplyAfterSave: Boolean = false,
+    val ownershipAction: String? = null,
+    val restoreSchema1: Boolean = false,
+)
+
+internal class SusfsScreenActions(
+    val importConfig: () -> Unit,
+    val exportConfig: () -> Unit,
+    val requestOwnership: (String) -> Unit,
+    val dismissOwnership: () -> Unit,
+    val confirmOwnership: (String) -> Unit,
+    val requestApplyAfterSave: () -> Unit,
+    val dismissApplyAfterSave: () -> Unit,
+    val applySaved: () -> Unit,
+    val requestRestoreSchema1: () -> Unit,
+    val dismissRestoreSchema1: () -> Unit,
+    val restoreSchema1: () -> Unit,
+    val saveDraft: (String) -> Unit,
+    val dismissDraft: () -> Unit,
+    val dismissUnameApply: () -> Unit,
+    val confirmUnameApply: () -> Unit,
+)
 
 @Composable
 fun SusfsScreen() {
     val vm = viewModel<SusfsViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
-    val navigator = LocalNavigator.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val pager = rememberPagerState { susfsPages.size }
     // Keep all six positions outside pager composition: distant pages may be disposed.
     val scrolls = susfsPages.map { rememberScrollState() }
@@ -157,11 +178,96 @@ fun SusfsScreen() {
         }
     }
     LifecycleResumeEffect(Unit) { vm.refresh(); onPauseOrDispose { } }
+
+    val shell = SusfsShellState(
+        draft = draft,
+        draftPreview = draftPreview,
+        draftWarnings = draftWarnings,
+        confirmApplyAfterSave = confirmApplyAfterSave,
+        ownershipAction = ownershipAction,
+        restoreSchema1 = restoreSchema1,
+    )
+    val dismissDraft: () -> Unit = {
+        draft = null
+        draftPreview = null
+        draftWarnings = null
+    }
+    val actions = SusfsScreenActions(
+        importConfig = { import.launch(arrayOf("application/json", "text/plain")) },
+        exportConfig = { export.launch("finasu-susfs.json") },
+        requestOwnership = { ownershipAction = it },
+        dismissOwnership = { ownershipAction = null },
+        confirmOwnership = { action ->
+            when (action) {
+                "confirm" -> vm.confirmOwnership()
+                "cancel" -> vm.cancelOwnership()
+                else -> vm.switchOwnership(action)
+            }
+            ownershipAction = null
+        },
+        requestApplyAfterSave = { confirmApplyAfterSave = true },
+        dismissApplyAfterSave = { confirmApplyAfterSave = false },
+        applySaved = {
+            confirmApplyAfterSave = false
+            vm.apply()
+        },
+        requestRestoreSchema1 = { restoreSchema1 = true },
+        dismissRestoreSchema1 = { restoreSchema1 = false },
+        restoreSchema1 = {
+            restoreSchema1 = false
+            vm.restoreSchema1()
+        },
+        saveDraft = { text -> vm.save(text); dismissDraft() },
+        dismissDraft = dismissDraft,
+        dismissUnameApply = vm::dismissPendingUnameApply,
+        confirmUnameApply = vm::confirmPendingUnameApply,
+    )
+
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        SusfsCoui(
+            state = state,
+            config = config,
+            writable = writable,
+            viewModel = vm,
+            pager = pager,
+            scrolls = scrolls,
+            shell = shell,
+            actions = actions,
+        )
+    } else {
+        SusfsScreenMaterial(
+            state = state,
+            config = config,
+            writable = writable,
+            viewModel = vm,
+            pager = pager,
+            scrolls = scrolls,
+            shell = shell,
+            actions = actions,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SusfsScreenMaterial(
+    state: SusfsUiState,
+    config: JSONObject?,
+    writable: Boolean,
+    viewModel: SusfsViewModel,
+    pager: PagerState,
+    scrolls: List<ScrollState>,
+    shell: SusfsShellState,
+    actions: SusfsScreenActions,
+) {
+    val navigator = LocalNavigator.current
+    val scope = rememberCoroutineScope()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     ExpressiveScaffold(topBar = {
         LargeFlexibleTopAppBar(
             title = { Text(stringResource(R.string.susfs_title)) },
             navigationIcon = { TopBarBackButton(onClick = { navigator.pop() }) },
-            actions = { TextButton(enabled = !state.busy, onClick = vm::refresh) { Text(stringResource(R.string.susfs_refresh)) } },
+            actions = { TextButton(enabled = !state.busy, onClick = viewModel::refresh) { Text(stringResource(R.string.susfs_refresh)) } },
             colors = expressiveTopAppBarColors(), scrollBehavior = scrollBehavior,
         )
     }) { padding ->
@@ -170,15 +276,12 @@ fun SusfsScreen() {
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             HorizontalPager(state = pager, modifier = Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
                 SusfsPage(scrolls[page]) {
-                    SusfsNotice(state) { confirmApplyAfterSave = true }
+                    SusfsNotice(state, actions.requestApplyAfterSave)
                     when (page) {
-                        0 -> SusfsOverview(state, config, writable, vm, { ownershipAction = it },
-                            { restoreSchema1 = true },
-                            { import.launch(arrayOf("application/json", "text/plain")) },
-                            { export.launch("finasu-susfs.json") })
+                        0 -> SusfsOverview(state, config, writable, viewModel, actions)
                         1 -> {
-                            SusfsBasicPage(config, state.status, writable, vm)
-                            SusfsPriorityUidSection(config, state.status, writable, vm)
+                            SusfsBasicPage(config, state.status, writable, viewModel)
+                            SusfsPriorityUidSection(config, state.status, writable, viewModel)
                             SusfsUnameSection(
                                 config,
                                 state.status,
@@ -186,7 +289,7 @@ fun SusfsScreen() {
                                 state.kernelFacts,
                                 state.kernelFactsLoading,
                                 state.kernelFactsError,
-                                vm,
+                                viewModel,
                             )
                             SusfsCmdlineSection(
                                 config,
@@ -195,111 +298,92 @@ fun SusfsScreen() {
                                 state.kernelFacts,
                                 state.kernelFactsLoading,
                                 state.kernelFactsError,
-                                vm,
+                                viewModel,
                             )
                         }
                         2 -> {
-                            SusfsRuleSection("path", config, state.status, writable, vm)
+                            SusfsRuleSection("path", config, state.status, writable, viewModel)
                         }
                         3 -> {
-                            SusfsRuleSection("map", config, state.status, writable, vm)
-                            SusfsRuleSection("kstat", config, state.status, writable, vm)
+                            SusfsRuleSection("map", config, state.status, writable, viewModel)
+                            SusfsRuleSection("kstat", config, state.status, writable, viewModel)
                         }
-                        4 -> SusfsRuleSection("redirect", config, state.status, writable, vm)
-                        5 -> SusfsExtensionsPage(config, state.status, writable, vm)
+                        4 -> SusfsRuleSection("redirect", config, state.status, writable, viewModel)
+                        5 -> SusfsExtensionsPage(config, state.status, writable, viewModel)
                     }
                 }
             }
         }
     }
-    ownershipAction?.let { action ->
-        AlertDialog(
-            onDismissRequest = { ownershipAction = null },
-            title = { Text(stringResource(R.string.susfs_owner_confirm_title)) },
-            text = { Text(stringResource(when (action) { "confirm" -> R.string.susfs_owner_confirm_message; "cancel" -> R.string.susfs_owner_cancel_message; else -> R.string.susfs_owner_switch_message })) },
-            confirmButton = { TextButton(enabled = !state.busy, onClick = {
-                when (action) { "confirm" -> vm.confirmOwnership(); "cancel" -> vm.cancelOwnership(); else -> vm.switchOwnership(action) }
-                ownershipAction = null
-            }) { Text(stringResource(R.string.susfs_owner_confirm)) } },
-            dismissButton = { TextButton(onClick = { ownershipAction = null }) { Text(stringResource(R.string.susfs_cancel)) } },
+    shell.ownershipAction?.let { action ->
+        FolkAlertDialog(
+            title = stringResource(R.string.susfs_owner_confirm_title),
+            onDismissRequest = actions.dismissOwnership,
+            message = stringResource(susfsOwnershipMessageResource(action)),
+            confirmText = stringResource(R.string.susfs_owner_confirm),
+            onConfirm = { actions.confirmOwnership(action) },
+            confirmEnabled = !state.busy,
+            busy = state.busy,
+            dismissText = stringResource(R.string.susfs_cancel),
         )
     }
-    draft?.let { text ->
-        val preview = remember(draftPreview) { JSONObject(checkNotNull(draftPreview)) }
-        fun dismissPreview() {
-            draft = null
-            draftPreview = null
-            draftWarnings = null
-        }
-        AlertDialog(onDismissRequest = ::dismissPreview, title = { Text(stringResource(R.string.susfs_import_preview)) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    shell.draft?.let { text ->
+        val preview = remember(shell.draftPreview) { JSONObject(checkNotNull(shell.draftPreview)) }
+        FolkAlertDialog(
+            title = stringResource(R.string.susfs_import_preview),
+            onDismissRequest = actions.dismissDraft,
+            confirmText = stringResource(R.string.susfs_save),
+            onConfirm = { actions.saveDraft(text) },
+            confirmEnabled = state.status.canImport,
+            busy = state.busy,
+            dismissText = stringResource(R.string.susfs_cancel),
+            content = {
                 Text(stringResource(R.string.susfs_import_counts, preview.getJSONArray("rules").length(),
                     preview.getJSONObject("lkm").getJSONArray("hidden_modules").length(),
                     preview.getJSONObject("lkm").getJSONArray("mount_prefixes").length()))
                 Text(stringResource(if (preview.getBoolean("automatic")) R.string.susfs_import_auto_on else R.string.susfs_import_auto_off))
-                draftWarnings?.let {
+                shell.draftWarnings?.let {
                     Text(stringResource(R.string.susfs_import_converted))
-                    Text(it, style = MaterialTheme.typography.bodySmall)
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(stringResource(R.string.susfs_import_warning))
-            } }, confirmButton = { TextButton(enabled = state.status.canImport && !state.busy,
-                onClick = { vm.save(text); dismissPreview() }) { Text(stringResource(R.string.susfs_save)) } },
-            dismissButton = { TextButton(onClick = ::dismissPreview) { Text(stringResource(R.string.susfs_cancel)) } })
+            },
+        )
     }
     if (state.pendingUnameApply) {
-        AlertDialog(
-            onDismissRequest = vm::dismissPendingUnameApply,
-            title = { Text(stringResource(R.string.susfs_uts_apply_confirm_title)) },
-            text = { Text(stringResource(R.string.susfs_uts_apply_confirm_message)) },
-            confirmButton = {
-                TextButton(enabled = !state.busy, onClick = vm::confirmPendingUnameApply) {
-                    Text(stringResource(R.string.susfs_uts_apply_confirm_action))
-                }
-            },
-            dismissButton = {
-                TextButton(enabled = !state.busy, onClick = vm::dismissPendingUnameApply) {
-                    Text(stringResource(R.string.susfs_cancel))
-                }
-            },
+        FolkAlertDialog(
+            title = stringResource(R.string.susfs_uts_apply_confirm_title),
+            onDismissRequest = viewModel::dismissPendingUnameApply,
+            message = stringResource(R.string.susfs_uts_apply_confirm_message),
+            confirmText = stringResource(R.string.susfs_uts_apply_confirm_action),
+            onConfirm = viewModel::confirmPendingUnameApply,
+            busy = state.busy,
+            dismissText = stringResource(R.string.susfs_cancel),
         )
     }
-    if (confirmApplyAfterSave) {
-        AlertDialog(
-            onDismissRequest = { confirmApplyAfterSave = false },
-            title = { Text(stringResource(R.string.susfs_apply_saved_title)) },
-            text = { Text(stringResource(R.string.susfs_apply_saved_message)) },
-            confirmButton = {
-                TextButton(
-                    enabled = state.status.writable && !state.busy,
-                    onClick = {
-                        confirmApplyAfterSave = false
-                        vm.apply()
-                    },
-                ) { Text(stringResource(R.string.susfs_apply_saved_action)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmApplyAfterSave = false }) {
-                    Text(stringResource(R.string.susfs_cancel))
-                }
-            },
+    if (shell.confirmApplyAfterSave) {
+        FolkAlertDialog(
+            title = stringResource(R.string.susfs_apply_saved_title),
+            onDismissRequest = actions.dismissApplyAfterSave,
+            message = stringResource(R.string.susfs_apply_saved_message),
+            confirmText = stringResource(R.string.susfs_apply_saved_action),
+            onConfirm = actions.applySaved,
+            confirmEnabled = state.status.writable,
+            busy = state.busy,
+            dismissText = stringResource(R.string.susfs_cancel),
         )
     }
-    if (restoreSchema1) {
-        AlertDialog(
-            onDismissRequest = { restoreSchema1 = false },
-            title = { Text(stringResource(R.string.susfs_restore_schema1_title)) },
-            text = { Text(stringResource(R.string.susfs_restore_schema1_message)) },
-            confirmButton = {
-                TextButton(enabled = state.status.canImport && !state.busy, onClick = {
-                    restoreSchema1 = false
-                    vm.restoreSchema1()
-                }) { Text(stringResource(R.string.susfs_restore_schema1_action)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { restoreSchema1 = false }) {
-                    Text(stringResource(R.string.susfs_cancel))
-                }
-            },
+    if (shell.restoreSchema1) {
+        FolkAlertDialog(
+            title = stringResource(R.string.susfs_restore_schema1_title),
+            onDismissRequest = actions.dismissRestoreSchema1,
+            message = stringResource(R.string.susfs_restore_schema1_message),
+            confirmText = stringResource(R.string.susfs_restore_schema1_action),
+            onConfirm = actions.restoreSchema1,
+            confirmEnabled = state.status.canImport,
+            busy = state.busy,
+            destructive = true,
+            dismissText = stringResource(R.string.susfs_cancel),
         )
     }
 }
@@ -388,8 +472,13 @@ private fun SusfsNotice(state: SusfsUiState, onApplyAfterSave: () -> Unit) {
 }
 
 @Composable
-private fun SusfsOverview(state: SusfsUiState, config: JSONObject?, writable: Boolean, vm: SusfsViewModel,
-    ownershipAction: (String) -> Unit, restoreSchema1: () -> Unit, import: () -> Unit, export: () -> Unit) {
+private fun SusfsOverview(
+    state: SusfsUiState,
+    config: JSONObject?,
+    writable: Boolean,
+    vm: SusfsViewModel,
+    actions: SusfsScreenActions,
+) {
     val status = state.status
     val provider = stringResource(susfsProviderLabelResource(status))
     SegmentedColumn(title = stringResource(R.string.susfs_overview)) {
@@ -420,18 +509,18 @@ private fun SusfsOverview(state: SusfsUiState, config: JSONObject?, writable: Bo
         ) }
         if (status.pendingOwner != null) item { SegmentedListItem(
             enabled = status.switchReady && !state.busy,
-            onClick = { ownershipAction("confirm") },
+            onClick = { actions.requestOwnership("confirm") },
             headlineContent = { Text(stringResource(R.string.susfs_owner_confirm)) },
             supportingContent = { Text(stringResource(if (status.switchReady) R.string.susfs_owner_ready else R.string.susfs_owner_reboot)) },
         ) } else if (status.ownership in setOf("builtin", "external")) item { SegmentedListItem(
             enabled = !state.busy,
-            onClick = { ownershipAction(if (status.ownership == "builtin") "external" else "builtin") },
+            onClick = { actions.requestOwnership(if (status.ownership == "builtin") "external" else "builtin") },
             headlineContent = { Text(stringResource(if (status.ownership == "builtin") R.string.susfs_owner_to_external else R.string.susfs_owner_to_builtin)) },
             supportingContent = { Text(stringResource(R.string.susfs_owner_switch_hint)) },
         ) }
         if (status.pendingOwner != null) item { SegmentedListItem(
             enabled = !state.busy,
-            onClick = { ownershipAction("cancel") },
+            onClick = { actions.requestOwnership("cancel") },
             headlineContent = { Text(stringResource(R.string.susfs_owner_cancel)) },
         ) }
         item { SegmentedListItem(headlineContent = { Text(when {
@@ -478,14 +567,14 @@ private fun SusfsOverview(state: SusfsUiState, config: JSONObject?, writable: Bo
         }
     }
     SegmentedColumn(title = stringResource(R.string.susfs_config)) {
-        item { SegmentedListItem(enabled = status.canImport && !state.busy, onClick = import,
+        item { SegmentedListItem(enabled = status.canImport && !state.busy, onClick = actions.importConfig,
             headlineContent = { Text(stringResource(R.string.susfs_import)) }, leadingContent = { Icon(Icons.Rounded.FileOpen, null) }) }
-        item { SegmentedListItem(enabled = config != null && !state.busy, onClick = export,
+        item { SegmentedListItem(enabled = config != null && !state.busy, onClick = actions.exportConfig,
             headlineContent = { Text(stringResource(R.string.susfs_export)) }, leadingContent = { Icon(Icons.Rounded.SaveAlt, null) }) }
         if (status.schema1BackupAvailable) item {
             SegmentedListItem(
                 enabled = status.canImport && !state.busy,
-                onClick = restoreSchema1,
+                onClick = actions.requestRestoreSchema1,
                 headlineContent = { Text(stringResource(R.string.susfs_restore_schema1)) },
                 supportingContent = { Text(stringResource(R.string.susfs_restore_schema1_hint)) },
                 leadingContent = { Icon(Icons.Rounded.Restore, null) },
@@ -568,7 +657,7 @@ internal fun susfsStaticFieldNames(fields: List<String>): String {
 }
 
 @Composable
-private fun susfsErrorHint(message: String): String = stringResource(when (susfsErrorKind(message)) {
+internal fun susfsErrorHint(message: String): String = stringResource(when (susfsErrorKind(message)) {
     SusfsErrorKind.Capability -> R.string.susfs_error_capability
     SusfsErrorKind.StaticKstat -> R.string.susfs_error_static
     SusfsErrorKind.PendingReboot -> R.string.susfs_error_reboot
@@ -594,7 +683,7 @@ internal fun susfsOperationHintResource(status: SusfsStatus): Int? = when {
 }
 
 @Composable
-private fun susfsOperationName(key: String): String {
+internal fun susfsOperationName(key: String): String {
     val prefix = key.substringBefore(':')
     val name = stringResource(when (prefix) {
         "path" -> R.string.susfs_path_rules
