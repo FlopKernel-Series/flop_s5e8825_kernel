@@ -33,6 +33,10 @@
     <string name="susfs_uname">Giả mạo uname</string>
     <string name="susfs_cmdline">Giả mạo cmdline / bootconfig</string>
     <string name="susfs_add_rule">Thêm quy tắc</string>
+    <string name="susfs_app_path_add">Thêm đường dẫn ứng dụng</string>
+    <string name="susfs_app_path_hint">Ẩn thư mục dữ liệu bên ngoài</string>
+    <string name="susfs_app_path_selected">Đã chọn %1$d ứng dụng</string>
+    <string name="susfs_app_path_scope">Thêm đường dẫn /sdcard và /data/media trong Android/data cho mỗi ứng dụng được chọn.</string>
     <string name="susfs_batch_add">Thêm nhiều quy tắc</string>
     <string name="susfs_batch_hint">Nhập một đường dẫn tuyệt đối trên mỗi dòng. Các tập tin được lưu cùng nhau sau khi mỗi dòng vượt qua quá trình xác thực.</string>
     <string name="susfs_batch_redirect_hint">Nhập một nguồn -&gt; cặp đích trên mỗi dòng. Mỗi cặp đều sử dụng phạm vi chuyển hướng đã chọn.</string>

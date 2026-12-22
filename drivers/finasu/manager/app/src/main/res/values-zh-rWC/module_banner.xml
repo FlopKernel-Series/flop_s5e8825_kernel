@@ -43,6 +43,8 @@
     <string name="module_banner_reset">重炼</string>
 
     <string name="api_marketplace_title">API 坊市</string>
+    <string name="api_marketplace_search_hint">搜寻接口</string>
+    <string name="api_marketplace_no_matches">未见契合之接口</string>
     <string name="api_marketplace_subtitle">共享旗幡 API</string>
     <string name="api_marketplace_empty">此际空无一物</string>
     <string name="api_marketplace_error">坊市未能显现</string>

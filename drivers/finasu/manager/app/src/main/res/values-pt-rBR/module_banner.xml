@@ -43,6 +43,8 @@
     <string name="module_banner_reset">Redefinir</string>
 
     <string name="api_marketplace_title">Loja de APIs</string>
+    <string name="api_marketplace_search_hint">Pesquisar APIs</string>
+    <string name="api_marketplace_no_matches">Nenhuma API correspondente</string>
     <string name="api_marketplace_subtitle">APIs de banners compartilhadas</string>
     <string name="api_marketplace_empty">Nada disponível no momento</string>
     <string name="api_marketplace_error">Falha ao carregar a loja</string>

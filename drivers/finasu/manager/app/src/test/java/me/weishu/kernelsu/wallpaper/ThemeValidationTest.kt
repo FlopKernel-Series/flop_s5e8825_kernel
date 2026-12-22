@@ -50,7 +50,7 @@ class ThemeValidationTest {
         assertTrue(warnings.any { it.contains("adjusted") })
     }
 
-    @Test fun oldThemesUseFpDefaultsWithoutResettingAnUnspecifiedLanguage() {
+    @Test fun oldThemesUseAppDefaultsWithoutResettingAnUnspecifiedLanguage() {
         val json = JSONObject()
         ThemeValidation.validate(json, emptyMap())
         assertEquals("indigo", json.getString("customColor"))

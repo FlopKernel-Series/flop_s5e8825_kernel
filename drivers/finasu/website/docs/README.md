@@ -8,7 +8,7 @@ config:
   - type: doc-hero
     full: true
     background: tint-plate
-    tintPlate: 236,229,210
+    tintPlate: 250,232,238
     hero:
       name: FinaSU
       tagline: Kernel-based Android Root
@@ -36,6 +36,15 @@ config:
           wrap: true
         details: 5 套首页布局，可替换壁纸、视频背景、字体、导航图标、颜色、音乐、音效和振动反馈。
         link: /setting/appearance/
+      - title: COUI 界面
+        icon:
+          src: /icons/home/cube.svg
+          alt: COUI 界面
+          width: 26
+          height: 26
+          wrap: true
+        details: 一键切到 COUI 组件：原生栏位、按钮、卡片、分段选择与模糊材质，默认是 M3E。部分效果需要 Android 14。
+        link: /setting/appearance/
       - title: 五套首页布局
         icon:
           src: /icons/home/layout.svg
@@ -54,6 +63,15 @@ config:
           wrap: true
         details: 导入或导出 .fpt 主题，浏览在线主题库；主题可包含布局、颜色、壁纸、字体、图标与声音。
         link: /setting/theme-store/
+      - title: GitHub 下载加速
+        icon:
+          src: /icons/home/speed.svg
+          alt: GitHub 下载加速
+          width: 26
+          height: 26
+          wrap: true
+        details: 模块、插件、主题商店与在线仓库的 GitHub 下载可改走公共镜像；只改写 GitHub 链接，自建源仍走你自己的代理。
+        link: /setting/general/
       - title: 内核级 Root
         icon:
           src: /icons/home/shield-lock.svg
@@ -99,6 +117,15 @@ config:
           wrap: true
         details: 支持 systemless 模块、WebUI、Metamodule 和 Lua 插件，可从内置、社区、KernelSU 或自定义仓库获取模块。
         link: /manager/module-store/
+      - title: 备份与恢复
+        icon:
+          src: /icons/home/archive.svg
+          alt: 备份与恢复
+          width: 26
+          height: 26
+          wrap: true
+        details: 备份模块、授权列表与启动分区，可保存到本地目录或 WebDAV，刷写前还能自动留底。
+        link: /setting/backup/
       - title: 三种安装方式
         icon:
           src: /icons/home/install.svg

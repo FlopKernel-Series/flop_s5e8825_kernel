@@ -24,7 +24,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.security.SecurityTarget
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.SearchStatus
 import me.weishu.kernelsu.ui.component.security.LocalAppAuthenticator
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
@@ -62,16 +64,14 @@ fun ModulePager(
     val latestIsCurrentPage by rememberUpdatedState(isCurrentPage)
     val initialResumeHandled = rememberSaveable { mutableStateOf(false) }
 
-    var hasActivated by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(isCurrentPage, previewing) {
+    var notificationPermissionRequested by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(isCurrentPage, previewing, viewModel) {
         if (!previewing && isCurrentPage) {
-            if (!hasActivated) {
-                hasActivated = true
-                viewModel.refreshEnvironmentState()
-                viewModel.initializePreferences()
-                if (Build.VERSION.SDK_INT >= 33) {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+            viewModel.refreshEnvironmentState()
+            viewModel.initializePreferences()
+            if (Build.VERSION.SDK_INT >= 33 && !notificationPermissionRequested) {
+                notificationPermissionRequested = true
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             val state = viewModel.uiState.value
             if (!state.hasLoaded && !state.isRefreshing) {
@@ -203,11 +203,21 @@ fun ModulePager(
         )
     }
 
-    ModulePagerMaterial(
-        uiState = rawUiState,
-        confirmDialogState = rawUiState.confirmDialogState,
-        moduleEvent = viewModel.moduleEvent,
-        actions = actions,
-        bottomInnerPadding = bottomInnerPadding,
-    )
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        ModulePagerCoui(
+            uiState = rawUiState,
+            confirmDialogState = rawUiState.confirmDialogState,
+            moduleEvent = viewModel.moduleEvent,
+            actions = actions,
+            bottomInnerPadding = bottomInnerPadding,
+        )
+    } else {
+        ModulePagerMaterial(
+            uiState = rawUiState,
+            confirmDialogState = rawUiState.confirmDialogState,
+            moduleEvent = viewModel.moduleEvent,
+            actions = actions,
+            bottomInnerPadding = bottomInnerPadding,
+        )
+    }
 }

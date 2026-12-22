@@ -33,6 +33,10 @@
     <string name="susfs_uname">uname 위조</string>
     <string name="susfs_cmdline">cmdline / bootconfig 위조</string>
     <string name="susfs_add_rule">규칙 추가</string>
+    <string name="susfs_app_path_add">앱 경로 추가</string>
+    <string name="susfs_app_path_hint">외부 데이터 디렉터리 숨기기</string>
+    <string name="susfs_app_path_selected">%1$d개 앱 선택됨</string>
+    <string name="susfs_app_path_scope">선택한 각 앱의 Android/data 아래에 /sdcard 및 /data/media 경로를 추가합니다.</string>
     <string name="susfs_batch_add">여러 규칙 추가</string>
     <string name="susfs_batch_hint">한 줄에 하나의 절대 경로를 입력하세요. 모든 줄이 유효성 검사를 통과한 후에 파일이 함께 저장됩니다.</string>
     <string name="susfs_batch_redirect_hint">한 줄에 하나의 소스 -&gt; 대상 쌍을 입력하세요. 모든 쌍은 선택된 리디렉션 범위를 사용합니다.</string>

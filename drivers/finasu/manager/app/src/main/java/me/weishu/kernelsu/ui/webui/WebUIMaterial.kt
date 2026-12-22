@@ -2,9 +2,7 @@ package me.weishu.kernelsu.ui.webui
 
 import android.content.Intent
 import androidx.activity.result.ActivityResultLauncher
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,7 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import me.weishu.kernelsu.R
-import me.weishu.kernelsu.ui.component.material.FolkTextButton
+import me.weishu.kernelsu.ui.component.material.FolkAlertDialog
 
 @Composable
 fun HandleWebUIEventMaterial(
@@ -25,24 +23,17 @@ fun HandleWebUIEventMaterial(
         is WebUIEvent.ShowAlert -> {
             val showDialog = remember(event) { mutableStateOf(true) }
             if (showDialog.value) {
-                AlertDialog(
+                FolkAlertDialog(
                     onDismissRequest = {
                         webUIState.onAlertResult()
                         showDialog.value = false
                     },
-                    confirmButton = {
-                        FolkTextButton(
-                            onClick = {
-                                webUIState.onAlertResult()
-                                showDialog.value = false
-                            },
-                        ) {
-                            Text(stringResource(R.string.confirm))
-                        }
+                    message = event.message,
+                    confirmText = stringResource(R.string.confirm),
+                    onConfirm = {
+                        webUIState.onAlertResult()
+                        showDialog.value = false
                     },
-                    text = {
-                        Text(event.message)
-                    }
                 )
             }
         }
@@ -50,34 +41,22 @@ fun HandleWebUIEventMaterial(
         is WebUIEvent.ShowConfirm -> {
             val showDialog = remember(event) { mutableStateOf(true) }
             if (showDialog.value) {
-                AlertDialog(
+                FolkAlertDialog(
                     onDismissRequest = {
                         webUIState.onConfirmResult(false)
                         showDialog.value = false
                     },
-                    confirmButton = {
-                        FolkTextButton(
-                            onClick = {
-                                webUIState.onConfirmResult(true)
-                                showDialog.value = false
-                            },
-                        ) {
-                            Text(stringResource(R.string.confirm))
-                        }
+                    message = event.message,
+                    confirmText = stringResource(R.string.confirm),
+                    onConfirm = {
+                        webUIState.onConfirmResult(true)
+                        showDialog.value = false
                     },
-                    dismissButton = {
-                        FolkTextButton(
-                            onClick = {
-                                webUIState.onConfirmResult(false)
-                                showDialog.value = false
-                            },
-                        ) {
-                            Text(stringResource(android.R.string.cancel))
-                        }
+                    dismissText = stringResource(android.R.string.cancel),
+                    onDismiss = {
+                        webUIState.onConfirmResult(false)
+                        showDialog.value = false
                     },
-                    text = {
-                        Text(event.message)
-                    }
                 )
             }
         }
@@ -86,41 +65,29 @@ fun HandleWebUIEventMaterial(
             val showDialog = remember(event) { mutableStateOf(true) }
             val state = remember(event) { mutableStateOf(event.defaultValue) }
             if (showDialog.value) {
-                AlertDialog(
+                FolkAlertDialog(
                     onDismissRequest = {
                         webUIState.onPromptResult(null)
                         showDialog.value = false
                     },
-                    confirmButton = {
-                        FolkTextButton(
-                            onClick = {
-                                webUIState.onPromptResult(state.value)
-                                showDialog.value = false
-                            },
-                        ) {
-                            Text(stringResource(R.string.confirm))
-                        }
+                    confirmText = stringResource(R.string.confirm),
+                    onConfirm = {
+                        webUIState.onPromptResult(state.value)
+                        showDialog.value = false
                     },
-                    dismissButton = {
-                        FolkTextButton(
-                            onClick = {
-                                webUIState.onPromptResult(null)
-                                showDialog.value = false
-                            },
-                        ) {
-                            Text(stringResource(android.R.string.cancel))
-                        }
+                    dismissText = stringResource(android.R.string.cancel),
+                    onDismiss = {
+                        webUIState.onPromptResult(null)
+                        showDialog.value = false
                     },
-                    text = {
-                        Column {
-                            OutlinedTextField(
-                                label = { Text(event.message) },
-                                value = state.value,
-                                onValueChange = { state.value = it },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
+                    content = {
+                        OutlinedTextField(
+                            label = { Text(event.message) },
+                            value = state.value,
+                            onValueChange = { state.value = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    },
                 )
             }
         }

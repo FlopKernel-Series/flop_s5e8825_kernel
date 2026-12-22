@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.SearchOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -29,9 +28,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +50,7 @@ import me.weishu.kernelsu.data.susfs.SusfsCapabilityState
 import me.weishu.kernelsu.data.susfs.SusfsStatus
 import me.weishu.kernelsu.ui.component.AppIconImage
 import me.weishu.kernelsu.ui.component.EmptyState
+import me.weishu.kernelsu.ui.component.material.FolkAlertDialog
 import me.weishu.kernelsu.ui.component.material.FolkFilledTonalButton
 import me.weishu.kernelsu.ui.component.material.FolkIconButton
 import me.weishu.kernelsu.ui.component.material.FolkTextButton
@@ -61,6 +61,7 @@ import me.weishu.kernelsu.ui.component.material.SegmentedSwitchItem
 import me.weishu.kernelsu.ui.component.material.SegmentedTextField
 import me.weishu.kernelsu.ui.viewmodel.SuperUserViewModel
 import me.weishu.kernelsu.ui.viewmodel.SusfsViewModel
+import me.weishu.kernelsu.wallpaper.LocalFolkWallpaperTokens
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -105,14 +106,17 @@ internal fun SusfsPriorityUidSection(config: JSONObject?, status: SusfsStatus, w
                 supportingContent = { Text(result) }) }
         }
     }
-    if (stop) AlertDialog(onDismissRequest = { stop = false },
-        title = { Text(stringResource(R.string.susfs_priority_stop)) },
-        text = { Text(stringResource(R.string.susfs_priority_stop_hint)) },
-        confirmButton = { TextButton(onClick = {
+    if (stop) FolkAlertDialog(
+        title = stringResource(R.string.susfs_priority_stop),
+        onDismissRequest = { stop = false },
+        message = stringResource(R.string.susfs_priority_stop_hint),
+        confirmText = stringResource(R.string.susfs_priority_stop),
+        onConfirm = {
             vm.change { it.getJSONObject("settings").put("priority_uid_filter", JSONObject.NULL) }
             stop = false
-        }) { Text(stringResource(R.string.susfs_priority_stop)) } },
-        dismissButton = { TextButton(onClick = { stop = false }) { Text(stringResource(android.R.string.cancel)) } })
+        },
+        dismissText = stringResource(android.R.string.cancel),
+    )
     if (editing) SusfsPriorityPicker(names.orEmpty(), writable && supported, { editing = false }) { selected ->
         vm.change { it.getJSONObject("settings").put("priority_uid_filter", JSONArray(selected.sorted())) }
         editing = false
@@ -159,93 +163,95 @@ private fun SusfsPriorityPicker(
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         ),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.92f),
-        ) {
-            Row(
+        CompositionLocalProvider(LocalFolkWallpaperTokens provides null) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 8.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxHeight(0.92f),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = stringResource(R.string.susfs_priority_apps),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        text = stringResource(R.string.susfs_priority_count, selected.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.susfs_priority_apps),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Text(
+                            text = stringResource(R.string.susfs_priority_count, selected.size),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    FolkIconButton(onClick = dismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = null)
+                    }
                 }
-                FolkIconButton(onClick = dismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = null)
-                }
-            }
 
-            SegmentedColumn(
-                modifier = Modifier.padding(horizontal = 16.dp),
-            ) {
-                item {
-                    PrioritySearchField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = stringResource(R.string.susfs_priority_search),
-                    )
-                }
-                item {
-                    SegmentedSwitchItem(
-                        title = stringResource(R.string.show_system_apps),
-                        checked = showSystemApps,
-                        onCheckedChange = { showSystemApps = it },
-                    )
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.susfs_priority_shared),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-            )
-
-            PriorityAppPickerContent(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 16.dp),
-                apps = apps,
-                error = error,
-                selected = selected,
-                saved = initial,
-                query = query,
-                showSystemApps = showSystemApps,
-                editable = editable,
-                onToggle = toggleApp,
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FolkTextButton(onClick = dismiss) {
-                    Text(stringResource(R.string.susfs_cancel))
-                }
-                Spacer(Modifier.width(8.dp))
-                FolkFilledTonalButton(
-                    enabled = editable && apps != null && !error,
-                    onClick = { save(selected) },
+                SegmentedColumn(
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 ) {
-                    Text(stringResource(R.string.susfs_save))
+                    item {
+                        PrioritySearchField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = stringResource(R.string.susfs_priority_search),
+                        )
+                    }
+                    item {
+                        SegmentedSwitchItem(
+                            title = stringResource(R.string.show_system_apps),
+                            checked = showSystemApps,
+                            onCheckedChange = { showSystemApps = it },
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.susfs_priority_shared),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                )
+
+                PriorityAppPickerContent(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 16.dp),
+                    apps = apps,
+                    error = error,
+                    selected = selected,
+                    saved = initial,
+                    query = query,
+                    showSystemApps = showSystemApps,
+                    editable = editable,
+                    onToggle = toggleApp,
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FolkTextButton(onClick = dismiss) {
+                        Text(stringResource(R.string.susfs_cancel))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    FolkFilledTonalButton(
+                        enabled = editable && apps != null && !error,
+                        onClick = { save(selected) },
+                    ) {
+                        Text(stringResource(R.string.susfs_save))
+                    }
                 }
             }
         }
@@ -253,7 +259,7 @@ private fun SusfsPriorityPicker(
 }
 
 @Composable
-private fun PrioritySearchField(
+internal fun PrioritySearchField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -280,7 +286,7 @@ private fun PrioritySearchField(
 }
 
 @Composable
-private fun PriorityAppPickerContent(
+internal fun PriorityAppPickerContent(
     modifier: Modifier = Modifier,
     apps: List<AppInfo>?,
     error: Boolean,

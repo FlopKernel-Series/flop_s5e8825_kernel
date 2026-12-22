@@ -342,7 +342,7 @@ class ModuleViewModel(
 
                 if (checkUpdate) syncModuleUpdateInfo(_uiState.value.modules)
 
-                Log.i(TAG, "load cost: ${SystemClock.elapsedRealtime() - start}, modules: ${_uiState.value.modules}")
+                Log.i(TAG, "load cost: ${SystemClock.elapsedRealtime() - start}, modules: ${_uiState.value.modules.size}")
             } finally {
                 if (isActive) _uiState.update { it.copy(isRefreshing = false) }
             }

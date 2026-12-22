@@ -43,6 +43,8 @@
     <string name="module_banner_reset">Atur ulang</string>
 
     <string name="api_marketplace_title">Toko API</string>
+    <string name="api_marketplace_search_hint">Cari API</string>
+    <string name="api_marketplace_no_matches">Tidak ada API yang cocok</string>
     <string name="api_marketplace_subtitle">API spanduk bersama</string>
     <string name="api_marketplace_empty">Belum ada yang tersedia saat ini</string>
     <string name="api_marketplace_error">Gagal memuat toko</string>

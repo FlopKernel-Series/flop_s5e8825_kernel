@@ -12,9 +12,9 @@ copyright:
 
 # Grid Theme Overview
 
-<Badge text="Two-column cards" type="tip" /> <Badge text="Working card image is independent" type="info" /> <Badge text="Always two columns" type="warning" />
+<Badge text="Default layout" type="tip" /> <Badge text="Two-column cards" type="info" /> <Badge text="Working card image is independent" type="warning" />
 
-The token for GridUI is `kernelsu`. The top of the home screen is always two columns: the working status card on the left, and the superuser and module counts stacked vertically on the right. The system info card and the bottom card sit below.
+The token for GridUI is `kernelsu`, and it is the default layout for a new installation. The top of the home screen is always two columns: the working status card on the left, and the superuser and module counts stacked vertically on the right. The system info card and the bottom card sit below.
 
 ## Page Structure
 

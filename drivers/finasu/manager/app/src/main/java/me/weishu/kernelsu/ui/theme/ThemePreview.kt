@@ -28,8 +28,20 @@ data class ThemePreviewWallpaper(
     val file: File,
     val opacity: Float,
     val blur: Float,
-    val dim: Float,
+    val dim: ThemePreviewDim,
 )
+
+/** A theme package's background scrim, keeping the day/night split so previews follow theme mode switches. */
+@Immutable
+data class ThemePreviewDim(
+    val dim: Float,
+    val dayDim: Float = dim,
+    val nightDim: Float = dim,
+    val dual: Boolean = false,
+) {
+    fun effectiveDim(isDark: Boolean): Float =
+        if (dual) (if (isDark) nightDim else dayDim) else dim
+}
 
 /** The home title image and its layout values, resolved from the package without installing it. */
 @Immutable
@@ -57,6 +69,8 @@ data class ThemePreviewSnapshot(
     val fontFamily: FontFamily? = null,
     val homeLayout: String? = null,
     val wallpapers: List<ThemePreviewWallpaper?> = emptyList(),
+    val wallpaperOpacity: Float = 0.5f,
+    val wallpaperDim: ThemePreviewDim = ThemePreviewDim(0.2f),
     val videoBackground: File? = null,
     val surfaces: Map<SurfaceId, SurfaceConfig> = emptyMap(),
     val navIcons: Map<BottomBarDestination, File>? = null,
@@ -82,6 +96,13 @@ fun themePreviewSnapshot(
     val multi = if (pagesSelected || mainSelected) json.optBoolean("isMultiBackgroundEnabled", false) else WallpaperConfig.multiBackgroundEnabled
     val enabled = if (mainSelected) json.optBoolean("isBackgroundEnabled", false) else WallpaperConfig.enabled
     val fontFile = if (ThemePart.FONT in selection) ThemeResourcePolicy.select("font", files) else null
+    val wallpaperOpacity = if (mainSelected) json.optDouble("backgroundOpacity", 0.5).toFloat() else WallpaperConfig.opacity
+    val wallpaperBlur = if (mainSelected) json.optDouble("backgroundBlur", 0.0).toFloat() else WallpaperConfig.blur
+    val wallpaperDim = if (mainSelected) {
+        previewWallpaperDim(json)
+    } else {
+        ThemePreviewDim(WallpaperConfig.dim, WallpaperConfig.dayDim, WallpaperConfig.nightDim, WallpaperConfig.dualDimEnabled)
+    }
     val repository = me.weishu.kernelsu.data.repository.SettingsRepositoryImpl()
 
     return ThemePreviewSnapshot(
@@ -94,6 +115,8 @@ fun themePreviewSnapshot(
         }, current),
         fontFamily = fontFile?.let(FontConfig::fontFamilyFromFile),
         homeLayout = if (ThemePart.HOME_LAYOUT in selection) previewHomeLayout(json) else null,
+        wallpaperOpacity = wallpaperOpacity,
+        wallpaperDim = wallpaperDim,
         videoBackground = if (mainSelected && json.optBoolean("isVideoBackgroundEnabled", false)) {
             ThemeResourcePolicy.select("video_background", files)
         } else null,
@@ -102,10 +125,7 @@ fun themePreviewSnapshot(
             val oldFile = oldPath?.let { android.net.Uri.parse(it).path }?.let(::File)
             val file = if (multi && pagesSelected) ThemeResourcePolicy.select(base, files) else if (!multi && mainSelected) main ?: oldFile else oldFile
             file?.takeIf { enabled }?.let {
-                ThemePreviewWallpaper(it,
-                    if (mainSelected) json.optDouble("backgroundOpacity", 0.5).toFloat() else WallpaperConfig.opacity,
-                    if (mainSelected) json.optDouble("backgroundBlur", 0.0).toFloat() else WallpaperConfig.blur,
-                    if (mainSelected) json.optDouble("backgroundDim", 0.2).toFloat() else WallpaperConfig.dim)
+                ThemePreviewWallpaper(it, wallpaperOpacity, wallpaperBlur, wallpaperDim)
             }
         },
         surfaces = if (ThemePart.SURFACES !in selection) emptyMap() else SurfaceRegistry.themeSlots().associate { descriptor ->
@@ -127,6 +147,16 @@ fun themePreviewSnapshot(
                 json.optBoolean("isListWorkingCardModeHidden")
             } else repository.listWorkingCardModeHidden
         } else null,
+    )
+}
+
+internal fun previewWallpaperDim(json: JSONObject): ThemePreviewDim {
+    val base = json.optDouble("backgroundDim", 0.2).toFloat()
+    return ThemePreviewDim(
+        dim = base,
+        dayDim = json.optDouble("backgroundDayDim", base.toDouble()).toFloat(),
+        nightDim = json.optDouble("backgroundNightDim", base.toDouble()).toFloat(),
+        dual = json.optBoolean("isDualBackgroundDimEnabled", false),
     )
 }
 

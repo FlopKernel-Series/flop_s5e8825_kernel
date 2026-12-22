@@ -33,12 +33,14 @@ import me.weishu.kernelsu.media.SoundEffectConfig
 import me.weishu.kernelsu.media.SoundEffectManager
 import me.weishu.kernelsu.media.VibrationConfig
 import me.weishu.kernelsu.media.VibrationManager
-import me.weishu.kernelsu.ui.component.material.SegmentedColumn
-import me.weishu.kernelsu.ui.component.material.SegmentedDropdownItem
-import me.weishu.kernelsu.ui.component.material.SegmentedItemContainer
-import me.weishu.kernelsu.ui.component.material.SegmentedListItem
-import me.weishu.kernelsu.ui.component.material.SegmentedSliderItem
-import me.weishu.kernelsu.ui.component.material.SegmentedSwitchItem
+import me.weishu.kernelsu.ui.component.dialog.ConfirmResult
+import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
+import me.weishu.kernelsu.ui.component.settings.SettingsColumn
+import me.weishu.kernelsu.ui.component.settings.SettingsDropdown
+import me.weishu.kernelsu.ui.component.settings.SettingsItemContainer
+import me.weishu.kernelsu.ui.component.settings.SettingsItem
+import me.weishu.kernelsu.ui.component.settings.SettingsSlider
+import me.weishu.kernelsu.ui.component.settings.SettingsSwitch
 import me.weishu.kernelsu.ui.component.material.snapToPercent
 
 private val MediaGroupModifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
@@ -49,9 +51,9 @@ fun MultimediaCategoryContent() {
     SoundSettingsSection(startup = false)
     SoundSettingsSection(startup = true)
     val context = LocalContext.current
-    SegmentedColumn(modifier = MediaGroupModifier, title = stringResource(R.string.media_vibration)) {
+    SettingsColumn(modifier = MediaGroupModifier, title = stringResource(R.string.media_vibration)) {
         item {
-            SegmentedSwitchItem(title = stringResource(R.string.media_vibration), checked = VibrationConfig.isVibrationEnabled) {
+            SettingsSwitch(title = stringResource(R.string.media_vibration), checked = VibrationConfig.isVibrationEnabled) {
                 VibrationConfig.setEnabledState(it)
                 VibrationConfig.save(context)
             }
@@ -88,23 +90,23 @@ private fun MusicSettingsSection() {
     val position by MusicManager.currentPosition.collectAsStateWithLifecycle()
     val duration by MusicManager.duration.collectAsStateWithLifecycle()
     val hasError by MusicManager.hasError.collectAsStateWithLifecycle()
-    SegmentedColumn(modifier = MediaGroupModifier, title = stringResource(R.string.media_music)) {
+    SettingsColumn(modifier = MediaGroupModifier, title = stringResource(R.string.media_music)) {
         item {
-            SegmentedSwitchItem(title = stringResource(R.string.media_music), checked = MusicConfig.isMusicEnabled) {
+            SettingsSwitch(title = stringResource(R.string.media_music), checked = MusicConfig.isMusicEnabled) {
                 MusicConfig.setMusicEnabledState(it); MusicConfig.save(context); MusicManager.reload()
             }
         }
         item { MediaFileRow(MusicConfig.musicFilename) { picker.launch("audio/*") } }
         item(visible = hasError) {
-            SegmentedListItem(headlineContent = { Text(stringResource(R.string.media_play_failed)) })
+            SettingsItem(headlineContent = { Text(stringResource(R.string.media_play_failed)) })
         }
         item(visible = MusicConfig.isMusicEnabled) {
-            SegmentedSwitchItem(title = stringResource(R.string.media_autoplay), checked = MusicConfig.isAutoPlayEnabled) {
+            SettingsSwitch(title = stringResource(R.string.media_autoplay), checked = MusicConfig.isAutoPlayEnabled) {
                 MusicConfig.setAutoPlayEnabledState(it); MusicConfig.save(context); MusicManager.reload()
             }
         }
         item(visible = MusicConfig.isMusicEnabled) {
-            SegmentedSwitchItem(title = stringResource(R.string.media_loop), checked = MusicConfig.isLoopingEnabled) {
+            SettingsSwitch(title = stringResource(R.string.media_loop), checked = MusicConfig.isLoopingEnabled) {
                 MusicConfig.setLoopingEnabledState(it); MusicConfig.save(context); MusicManager.updateLooping(it)
             }
         }
@@ -120,12 +122,12 @@ private fun MusicSettingsSection() {
             )
         }
         item(visible = MusicConfig.isMusicEnabled && MusicConfig.musicFilename != null) {
-            SegmentedListItem(onClick = { MusicManager.toggle() }, headlineContent = {
+            SettingsItem(onClick = { MusicManager.toggle() }, headlineContent = {
                 Text(stringResource(if (playing) R.string.media_pause else R.string.media_play))
             })
         }
         item(visible = duration > 0) {
-            SegmentedItemContainer {
+            SettingsItemContainer {
                 Column(Modifier.padding(16.dp)) {
                     Text("${mediaTime(position)} / ${mediaTime(duration)}")
                     val range = 0f..duration.toFloat().coerceAtLeast(1f)
@@ -159,15 +161,15 @@ private fun SoundSettingsSection(startup: Boolean) {
     val presets = if (startup) SoundEffectConfig.STARTUP_PRESETS else SoundEffectConfig.PRESETS
     val preset = if (startup) SoundEffectConfig.startupPresetName else SoundEffectConfig.presetName
     val filename = if (startup) SoundEffectConfig.startupSoundFilename else SoundEffectConfig.soundEffectFilename
-    SegmentedColumn(modifier = MediaGroupModifier, title = stringResource(if (startup) R.string.media_startup else R.string.media_sound)) {
+    SettingsColumn(modifier = MediaGroupModifier, title = stringResource(if (startup) R.string.media_startup else R.string.media_sound)) {
         item {
-            SegmentedSwitchItem(title = stringResource(if (startup) R.string.media_startup else R.string.media_sound), checked = enabled) {
+            SettingsSwitch(title = stringResource(if (startup) R.string.media_startup else R.string.media_sound), checked = enabled) {
                 if (startup) SoundEffectConfig.setStartupEnabledState(it) else SoundEffectConfig.setEnabledState(it)
                 SoundEffectConfig.save(context)
             }
         }
         item(visible = enabled) {
-            SegmentedDropdownItem(title = stringResource(R.string.media_source),
+            SettingsDropdown(title = stringResource(R.string.media_source),
                 items = listOf(stringResource(R.string.media_local), stringResource(R.string.media_preset)),
                 selectedIndex = if (source == SoundEffectConfig.SOURCE_TYPE_PRESET) 1 else 0,
                 onItemSelected = {
@@ -178,7 +180,7 @@ private fun SoundSettingsSection(startup: Boolean) {
         }
         item(visible = enabled && source == SoundEffectConfig.SOURCE_TYPE_LOCAL) { MediaFileRow(filename) { picker.launch("audio/*") } }
         item(visible = enabled && source == SoundEffectConfig.SOURCE_TYPE_PRESET) {
-            SegmentedDropdownItem(title = stringResource(R.string.media_preset), items = presets,
+            SettingsDropdown(title = stringResource(R.string.media_preset), items = presets,
                 selectedIndex = presets.indexOf(preset).coerceAtLeast(0), onItemSelected = {
                     if (startup) SoundEffectConfig.setStartupPresetNameValue(presets[it]) else SoundEffectConfig.setPresetNameValue(presets[it])
                     SoundEffectConfig.save(context)
@@ -188,7 +190,7 @@ private fun SoundSettingsSection(startup: Boolean) {
             FeedbackScope(SoundEffectConfig.scope) { SoundEffectConfig.setScopeValue(it); SoundEffectConfig.save(context) }
         }
         item(visible = enabled) {
-            SegmentedListItem(onClick = {
+            SettingsItem(onClick = {
                 if (startup) SoundEffectManager.playStartup(context) else SoundEffectManager.play(context)
             }, headlineContent = { Text(stringResource(R.string.media_play)) })
         }
@@ -203,7 +205,7 @@ private fun SoundSettingsSection(startup: Boolean) {
 
 @Composable
 private fun FeedbackScope(value: String, onChange: (String) -> Unit) {
-    SegmentedDropdownItem(title = stringResource(R.string.media_scope),
+    SettingsDropdown(title = stringResource(R.string.media_scope),
         items = listOf(stringResource(R.string.media_global), stringResource(R.string.media_navigation)),
         selectedIndex = if (value == "bottom_bar") 1 else 0,
         onItemSelected = { onChange(if (it == 1) "bottom_bar" else "global") })
@@ -211,21 +213,26 @@ private fun FeedbackScope(value: String, onChange: (String) -> Unit) {
 
 @Composable
 internal fun MediaFileRow(filename: String?, icon: ImageVector? = null, onClick: () -> Unit) {
-    SegmentedListItem(onClick = onClick, leadingContent = icon?.let { { Icon(it, null) } },
+    SettingsItem(onClick = onClick, leadingContent = icon?.let { { Icon(it, null) } },
         headlineContent = { Text(stringResource(R.string.media_select_file)) },
         supportingContent = { Text(filename ?: stringResource(R.string.media_no_file)) })
 }
 
 @Composable
 internal fun ClearMediaRow(onClick: () -> Unit) {
-    var confirm by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    SegmentedListItem(onClick = { confirm = true }, headlineContent = { Text(stringResource(R.string.media_clear)) })
-    if (confirm) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text(stringResource(R.string.media_clear)) },
-        text = { Text(stringResource(R.string.media_clear_confirm)) },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirm = false; onClick() }) { Text(stringResource(R.string.media_clear)) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
+    val confirm = rememberConfirmDialog()
+    val scope = rememberCoroutineScope()
+    val title = stringResource(R.string.media_clear)
+    val message = stringResource(R.string.media_clear_confirm)
+    SettingsItem(
+        onClick = {
+            scope.launch {
+                if (confirm.awaitConfirm(title = title, content = message) == ConfirmResult.Confirmed) {
+                    onClick()
+                }
+            }
+        },
+        headlineContent = { Text(title) },
     )
 }
 
@@ -244,7 +251,7 @@ internal fun MediaSlider(
     onValueChange: (Float) -> Unit,
     onCommit: () -> Unit,
 ) {
-    SegmentedSliderItem(icon = icon, title = title, value = value, valueRange = 0f..1f,
+    SettingsSlider(icon = icon, title = title, value = value, valueRange = 0f..1f,
         valueText = { "${(it * 100).roundToInt()}%" },
         onValueChange = { onValueChange(snapToPercent(it)) },
         onValueChangeFinished = { onCommit() })

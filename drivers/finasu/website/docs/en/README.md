@@ -8,7 +8,7 @@ config:
   - type: doc-hero
     full: true
     background: tint-plate
-    tintPlate: 236,229,210
+    tintPlate: 250,232,238
     hero:
       name: FinaSU
       tagline: Kernel-based Android Root
@@ -36,6 +36,15 @@ config:
           wrap: true
         details: Five home layouts, plus replaceable wallpaper, video backgrounds, fonts, navigation icons, colors, music, sound effects, and haptic feedback.
         link: /en/setting/appearance/
+      - title: COUI Interface
+        icon:
+          src: /icons/home/cube.svg
+          alt: COUI Interface
+          width: 26
+          height: 26
+          wrap: true
+        details: One tap switches to COUI components — native bars, buttons, cards, segmented controls and blur materials. The default is M3E. Some effects need Android 14.
+        link: /en/setting/appearance/
       - title: Five Home Layouts
         icon:
           src: /icons/home/layout.svg
@@ -54,6 +63,15 @@ config:
           wrap: true
         details: Import or export .fpt themes and browse the online theme library. A theme can include layout, colors, wallpaper, fonts, icons, and sounds.
         link: /en/setting/theme-store/
+      - title: GitHub Download Acceleration
+        icon:
+          src: /icons/home/speed.svg
+          alt: GitHub Download Acceleration
+          width: 26
+          height: 26
+          wrap: true
+        details: Module, plugin, theme store and online repository downloads can go through a public mirror; only GitHub links are rewritten, so your own sources keep using your own proxy.
+        link: /en/setting/general/
       - title: Kernel-Level Root
         icon:
           src: /icons/home/shield-lock.svg
@@ -99,6 +117,15 @@ config:
           wrap: true
         details: Supports systemless modules, WebUI, Metamodules, and Lua plugins, with modules from built-in, community, KernelSU, or custom repositories.
         link: /en/manager/module-store/
+      - title: Backup and Restore
+        icon:
+          src: /icons/home/archive.svg
+          alt: Backup and Restore
+          width: 26
+          height: 26
+          wrap: true
+        details: Back up modules, the authorization list and boot partitions to a local folder or WebDAV, with an automatic snapshot before every flash.
+        link: /en/setting/backup/
       - title: Three Installation Methods
         icon:
           src: /icons/home/install.svg

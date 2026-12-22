@@ -45,7 +45,9 @@ struct dynamic_manager_app {
     struct hlist_node node;
     uid_t appid;
     u32 size;
-    u32 version_code;
+    u64 revision;
+    char package[KSU_MAX_PACKAGE_NAME];
+    struct ksu_dynamic_manager_compat compat;
     char hash[65];
     bool preset;
     bool trusted;
@@ -81,6 +83,7 @@ static u32 trusted_dynamic_count;
  * of the persisted file above.
  */
 static bool grants_strict;
+static u64 revision;
 
 static u32 sign_key(u32 size, const char *hash)
 {
@@ -327,7 +330,34 @@ u32 ksu_dynamic_manager_get_apps(struct ksu_dynamic_manager_app *apps, u32 max_c
     return count;
 }
 
-void ksu_dynamic_manager_note_scanned(uid_t appid, const struct apk_sign_match *match)
+static void reset_compat(struct dynamic_manager_app *app)
+{
+    memset(&app->compat, 0, sizeof(app->compat));
+    app->revision = ++revision;
+}
+
+void ksu_dynamic_manager_prune(bool (*exists)(uid_t, char *, void *), void *data)
+{
+    struct dynamic_manager_app *app;
+    int bucket;
+    bool changed = false;
+
+    mutex_lock(&dynamic_manager_lock);
+    hash_for_each (dynamic_manager_apps, bucket, app, node) {
+        if (!app->package[0] || exists(app->appid, app->package, data))
+            continue;
+        reset_compat(app);
+        app->package[0] = 0;
+        app->hash[0] = 0;
+        app->trusted = app->preset = false;
+        changed = true;
+    }
+    if (changed)
+        publish_trusted_snapshot_locked();
+    mutex_unlock(&dynamic_manager_lock);
+}
+
+void ksu_dynamic_manager_note_scanned(uid_t appid, const char *package, const struct apk_sign_match *match)
 {
     struct dynamic_manager_app *app;
     bool trusted;
@@ -345,6 +375,13 @@ void ksu_dynamic_manager_note_scanned(uid_t appid, const struct apk_sign_match *
         hash_add(dynamic_manager_apps, &app->node, appid);
     }
 
+    if (!strcmp(app->hash, match->hash) && strcmp(app->package, package) < 0)
+        goto out;
+    if (strcmp(app->hash, match->hash) || strcmp(app->package, package)) {
+        reset_compat(app);
+        app->trusted = app->preset = false;
+        strscpy(app->package, package, sizeof(app->package));
+    }
     app->size = match->size;
     strscpy(app->hash, match->hash, sizeof(app->hash));
     app->preset = app->preset || match->preset;
@@ -354,8 +391,6 @@ void ksu_dynamic_manager_note_scanned(uid_t appid, const struct apk_sign_match *
 
         trusted = match->trusted || sign != NULL;
         app->trusted = app->trusted || trusted;
-        if (sign)
-            app->version_code = sign->version_code;
     }
 
     publish_trusted_snapshot_locked();
@@ -413,11 +448,9 @@ int ksu_dynamic_manager_set(const struct ksu_dynamic_manager_sign *signs, u32 co
         hash_for_each (dynamic_manager_apps, bucket, app, node) {
             struct dynamic_manager_sign *sign = find_sign_locked(app->size, app->hash);
 
-            app->trusted = false;
-            if (sign) {
-                app->trusted = true;
-                app->version_code = sign->version_code;
-            }
+            app->trusted = sign != NULL;
+            if (!sign)
+                reset_compat(app);
         }
     }
 
@@ -508,6 +541,10 @@ int ksu_dynamic_manager_set_grants(const uid_t *appids, u32 count)
         app->granted = true;
     }
 
+    hash_for_each (dynamic_manager_apps, bucket, app, node) {
+        if (!app->granted)
+            reset_compat(app);
+    }
     grants_strict = true;
     publish_trusted_snapshot_locked();
     mutex_unlock(&dynamic_manager_lock);
@@ -525,22 +562,83 @@ nomem:
     return -ENOMEM;
 }
 
-bool ksu_dynamic_manager_version_code(uid_t appid, u32 *out)
+static bool valid_version_string(const char *full, size_t size)
+{
+    const u8 *p = (const u8 *)full;
+    const u8 *end = p + size;
+
+    while (p < end && *p) {
+        u8 first = *p++;
+        int n;
+
+        if (first == '\r' || first == '\n')
+            return false;
+        if (first < 0x80)
+            continue;
+        if (first < 0xc2 || first > 0xf4 || p == end)
+            return false;
+        if ((first == 0xe0 && *p < 0xa0) || (first == 0xed && *p >= 0xa0) || (first == 0xf0 && *p < 0x90) ||
+            (first == 0xf4 && *p >= 0x90))
+            return false;
+        n = first < 0xe0 ? 1 : first < 0xf0 ? 2 : 3;
+        while (n--) {
+            if (p == end || (*p++ & 0xc0) != 0x80)
+                return false;
+        }
+    }
+    return p < end && !memchr_inv(p, 0, end - p);
+}
+
+int ksu_dynamic_manager_compat(struct ksu_dynamic_manager_compat_cmd *cmd)
+{
+    struct dynamic_manager_app *app;
+    const char *full = cmd->compat.version_full;
+    int ret = 0;
+
+    if (cmd->appid >= KSU_PER_USER_RANGE || cmd->write > 1 ||
+        !valid_version_string(full, sizeof(cmd->compat.version_full)))
+        return -EINVAL;
+    mutex_lock(&dynamic_manager_lock);
+    app = find_app_locked(cmd->appid);
+    if (!app || !app->trusted || !app->granted || !app->package[0] || !app->appid ||
+        app->appid == ksu_get_manager_appid()) {
+        ret = -ENOENT;
+        goto out;
+    }
+    if (cmd->write) {
+        if (cmd->revision != app->revision || memcmp(cmd->hash, app->hash, sizeof(app->hash)) ||
+            strncmp(cmd->package, app->package, sizeof(app->package))) {
+            ret = -ESTALE;
+            goto out;
+        }
+        app->compat = cmd->compat;
+        app->revision = ++revision;
+    }
+    cmd->revision = app->revision;
+    strscpy(cmd->package, app->package, sizeof(cmd->package));
+    strscpy(cmd->hash, app->hash, sizeof(cmd->hash));
+    cmd->compat = app->compat;
+out:
+    mutex_unlock(&dynamic_manager_lock);
+    return ret;
+}
+
+bool ksu_dynamic_manager_version(uid_t uid, struct ksu_dynamic_manager_compat *out)
 {
     struct dynamic_manager_app *app;
     bool found = false;
 
-    if (!out)
+    if (!uid || uid % KSU_PER_USER_RANGE == ksu_get_manager_appid() || !ksu_is_dynamic_manager_uid(uid))
         return false;
-
     mutex_lock(&dynamic_manager_lock);
-    app = find_app_locked(appid % KSU_PER_USER_RANGE);
-    if (app && app->trusted && app->version_code) {
-        *out = app->version_code;
+    app = find_app_locked(uid % KSU_PER_USER_RANGE);
+    if (app && app->trusted && app->granted) {
+        *out = app->compat;
+        if (!out->version)
+            out->version = out->apk_version;
         found = true;
     }
     mutex_unlock(&dynamic_manager_lock);
-
     return found;
 }
 
@@ -731,8 +829,7 @@ void ksu_dynamic_manager_load(void)
             struct dynamic_manager_sign *sign = find_sign_locked(app->size, app->hash);
 
             app->trusted = sign != NULL;
-            if (sign)
-                app->version_code = sign->version_code;
+            reset_compat(app);
         }
     }
 

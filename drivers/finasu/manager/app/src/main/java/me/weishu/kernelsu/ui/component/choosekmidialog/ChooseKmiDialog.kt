@@ -1,6 +1,8 @@
 package me.weishu.kernelsu.ui.component.choosekmidialog
 
 import androidx.compose.runtime.Composable
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 
 @Composable
 fun ChooseKmiDialog(
@@ -8,5 +10,9 @@ fun ChooseKmiDialog(
     onDismissRequest: () -> Unit,
     onSelected: (String?) -> Unit
 ) {
-    ChooseKmiDialogMaterial(show, onDismissRequest, onSelected)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        ChooseKmiDialogCoui(show, onDismissRequest, onSelected)
+    } else {
+        ChooseKmiDialogMaterial(show, onDismissRequest, onSelected)
+    }
 }

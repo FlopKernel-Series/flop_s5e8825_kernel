@@ -33,6 +33,10 @@
     <string name="susfs_uname">Palsukan uname</string>
     <string name="susfs_cmdline">Palsukan cmdline / bootconfig</string>
     <string name="susfs_add_rule">Tambah aturan</string>
+    <string name="susfs_app_path_add">Tambah jalur aplikasi</string>
+    <string name="susfs_app_path_hint">Sembunyikan direktori data eksternal</string>
+    <string name="susfs_app_path_selected">%1$d aplikasi dipilih</string>
+    <string name="susfs_app_path_scope">Menambahkan jalur /sdcard dan /data/media di Android/data untuk setiap aplikasi yang dipilih.</string>
     <string name="susfs_batch_add">Tambahkan beberapa aturan</string>
     <string name="susfs_batch_hint">Masukkan satu jalur absolut per baris. File-file tersebut disimpan bersama setelah setiap baris melewati validasi.</string>
     <string name="susfs_batch_redirect_hint">Masukkan satu sumber -&gt; pasangan tujuan per baris. Setiap pasangan menggunakan cakupan pengalihan yang dipilih.</string>

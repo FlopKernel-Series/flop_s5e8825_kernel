@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearProgressIndicator
@@ -114,6 +115,37 @@ internal fun MetricBar(
     progress: Float,
     color: Color,
 ) {
+    val overColor = LocalHomeTileCardContentColor.current
+    val supportingColor = overColor?.copy(alpha = 0.8f)
+        ?: LocalWallpaperSupportingColor.current
+        ?: MaterialTheme.colorScheme.onSurfaceVariant
+    if (isCouiHomeSkin()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(text = label, style = FolkType.Summary, color = supportingColor)
+                Text(
+                    text = value,
+                    style = FolkType.Summary,
+                    color = overColor ?: MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { progress.coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = color,
+                trackColor = color.copy(alpha = 0.15f),
+                drawStopIndicator = {},
+            )
+        }
+        return
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),

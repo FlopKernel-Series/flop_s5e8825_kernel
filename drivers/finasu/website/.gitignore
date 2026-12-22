@@ -11,6 +11,10 @@ docs/.vuepress/.temp/
 docs/.vuepress/dist/
 dist/
 
+# 浏览器修补器的生成产物
+docs/.vuepress/public/lkm/
+tools/lkm-patcher/target/
+
 # 日志文件
 *.log
 npm-debug.log*

@@ -3,9 +3,8 @@ package me.weishu.kernelsu.data.model
 /**
  * Overall layout variant of the main pages.
  *
- * [M3E] is the default: Material 3 Expressive large titles, with a collapsible
- * inline search bar on the pages that own a search.
- * [TRADITIONAL] keeps the historical look: compact top bars everywhere.
+ * [M3E] is the default: large titles with a collapsible inline search bar on the pages that own a
+ * search. [TRADITIONAL] keeps the historical look: compact top bars everywhere.
  */
 object LayoutVariant {
     // Stored as "default" so preferences written before the swap keep resolving

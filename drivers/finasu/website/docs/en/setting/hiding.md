@@ -15,6 +15,8 @@ copyright:
 
 Reduces how much of FinaSU's SELinux policy changes apps can observe. If the switch shows **Unsupported**, the current kernel does not provide this feature. Reboot and check again if Manager asks you to. See [Security](/en/setting/security/) for details.
 
+On kernels with built-in SUSFS, availability depends on the patch shape: it works when SUSFS exposes SELinux hooks, or when the key call sites still use the native implementation. If neither holds, the switch shows **Unsupported**.
+
 ## Hiding Mount Records
 
 Removes Root and module-related records from the `/proc` mount view of ordinary apps and isolated processes. This capability is limited by the kernel build and runtime state; when it reports unavailable, do not keep toggling it.

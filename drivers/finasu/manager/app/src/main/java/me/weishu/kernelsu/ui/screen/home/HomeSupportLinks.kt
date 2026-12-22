@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,8 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.itos.coui.layout.CouiPageDefaults
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.SupportLinksStyle
 import me.weishu.kernelsu.ui.component.material.LocalWallpaperSupportingColor
@@ -44,11 +47,97 @@ internal fun SupportLinks(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (isCouiHomeSkin()) {
+        SupportLinksCoui(onOpenUrl = onOpenUrl, modifier = modifier)
+        return
+    }
     when (LocalSupportLinksStyle.current) {
         SupportLinksStyle.HIDDEN -> Unit
         SupportLinksStyle.LEGACY -> LegacySupportLinks(onOpenUrl = onOpenUrl, modifier = modifier)
         SupportLinksStyle.CUSTOM -> CustomSupportLinks(onOpenUrl = onOpenUrl, modifier = modifier)
         else -> LearnFinaSuCard(onOpenUrl = onOpenUrl, modifier = modifier)
+    }
+}
+
+/** COUI shows each entry as a title-only row with a chevron; the subtitle is an M3E detail. */
+@Composable
+private fun SupportLinksCoui(
+    onOpenUrl: (String) -> Unit,
+    modifier: Modifier,
+) {
+    val style = LocalSupportLinksStyle.current
+    if (style == SupportLinksStyle.HIDDEN) return
+    val custom = LocalSupportLinksCustom.current
+    val learnMoreUrl = stringResource(R.string.home_learn_kernelsu_url)
+    val finaSuUrl = stringResource(R.string.home_learn_finasu_url)
+    val rows = when (style) {
+        SupportLinksStyle.LEGACY -> listOf(
+            stringResource(R.string.home_support_title) to { onOpenUrl("https://patreon.com/weishu") },
+            stringResource(R.string.home_learn_kernelsu) to { onOpenUrl(learnMoreUrl) },
+        )
+
+        SupportLinksStyle.CUSTOM -> if (custom.title.isNotBlank() && custom.url.isNotBlank()) {
+            listOf(custom.title to { onOpenUrl(custom.url) })
+        } else {
+            emptyList()
+        }
+
+        else -> listOf(stringResource(R.string.home_learn_finasu) to { onOpenUrl(finaSuUrl) })
+    }
+    if (rows.isEmpty()) return
+
+    HomeCard(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            rows.forEachIndexed { index, (title, onClick) ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        thickness = CouiPageDefaults.dividerHeight,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+                SupportLinkRowCoui(title = title, onClick = onClick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SupportLinkRowCoui(
+    title: String,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    val supportingColor = LocalWallpaperSupportingColor.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .folkPressScale(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            )
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = FolkType.Title,
+            color = supportingColor ?: MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(12.dp))
+        Icon(
+            painter = painterResource(R.drawable.manager_coui_next),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = supportingColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

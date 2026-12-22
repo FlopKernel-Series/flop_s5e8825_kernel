@@ -18,7 +18,7 @@ internal fun CircleHomeContent(
         actions = actions,
     )
     // The counts only exist on a device where the kernel module is present.
-    if (useFullFeaturedLayout()) {
+    if (useFullFeaturedLayout() && state.ksuVersion != null) {
         CountCardPair(
             superuserCount = superuserCount,
             moduleEnabledCount = moduleEnabledCount,

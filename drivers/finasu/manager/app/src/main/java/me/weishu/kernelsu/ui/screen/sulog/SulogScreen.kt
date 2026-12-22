@@ -12,6 +12,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.util.SulogEntry
 import me.weishu.kernelsu.ui.util.SulogEventFilter
@@ -53,7 +55,11 @@ fun SulogScreen() {
         onSelectFile = viewModel::refresh,
     )
 
-    SulogScreenMaterial(state, actions)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        SulogScreenCoui(state, actions)
+    } else {
+        SulogScreenMaterial(state, actions)
+    }
 }
 
 @Composable

@@ -83,6 +83,9 @@ internal object ThemeValidation {
             "colorStyle" to ThemeSettingsMapping.styles.keys,
             "colorContrast" to setOf("STANDARD", "MEDIUM", "HIGH"),
             "statsTopLayout" to setOf("list", "grid"),
+            ThemeSettingsMapping.KEY_UI_STYLE to setOf(
+                ThemeSettingsMapping.UI_STYLE_MATERIAL, ThemeSettingsMapping.UI_STYLE_NATIVE,
+            ),
             "fontMode" to setOf("app", "system", "custom"),
             "homeLayoutStyle" to setOf("kernelsu", "circle", "focus", "dashboard_ui", "stats", "default", "sign"),
             "soundEffectScope" to setOf("global", "bottom_bar"),

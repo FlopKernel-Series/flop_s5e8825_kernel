@@ -50,6 +50,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.SnackBarHost
 import me.weishu.kernelsu.ui.component.material.TopBarBackButton
@@ -78,6 +80,28 @@ fun WallpaperGalleryScreen() {
 
     val savedMessage = stringResource(R.string.wallpaper_gallery_saved)
     val failedMessage = stringResource(R.string.wallpaper_gallery_download_failed)
+    val download: (WallpaperItem) -> Unit = { item ->
+        scope.launch {
+            when (val result = WallpaperDownloader.download(context, item.imageUri, item.fileName)) {
+                is WallpaperDownloader.Result.Success -> snackbarHostState.showSnackbar(savedMessage)
+                is WallpaperDownloader.Result.Failure ->
+                    snackbarHostState.showSnackbar("$failedMessage: ${result.message}")
+            }
+        }
+    }
+
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        WallpaperGalleryCoui(
+            state = state,
+            viewModel = viewModel,
+            layoutIndex = layoutIndex,
+            onLayoutIndexChange = { layoutIndex = it },
+            snackbarHostState = snackbarHostState,
+            onBack = { navigator.pop() },
+            onDownload = download,
+        )
+        return
+    }
 
     if (showDisplayOptions) {
         WallpaperGalleryDisplaySheet(
@@ -120,7 +144,7 @@ fun WallpaperGalleryScreen() {
                 modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
                 when {
-                    state.loading || state.refreshing -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    state.loading && state.items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         GalleryLoading(stringResource(R.string.wallpaper_gallery_loading))
                     }
 
@@ -155,16 +179,7 @@ fun WallpaperGalleryScreen() {
         WallpaperPreviewDialog(
             item = item,
             onDismiss = { preview = null },
-            onDownload = {
-                scope.launch {
-                    when (val result = WallpaperDownloader.download(context, item.imageUri, item.fileName)) {
-                        is WallpaperDownloader.Result.Success ->
-                            snackbarHostState.showSnackbar(savedMessage)
-                        is WallpaperDownloader.Result.Failure ->
-                            snackbarHostState.showSnackbar("$failedMessage: ${result.message}")
-                    }
-                }
-            },
+            onDownload = { download(item) },
         )
     }
 }

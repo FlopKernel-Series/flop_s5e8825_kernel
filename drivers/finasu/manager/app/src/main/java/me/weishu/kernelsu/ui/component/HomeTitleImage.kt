@@ -16,13 +16,22 @@ import me.weishu.kernelsu.media.VisualMediaConfig
 import me.weishu.kernelsu.ui.theme.LocalThemePreview
 import me.weishu.kernelsu.ui.theme.isInDarkTheme
 import me.weishu.kernelsu.wallpaper.AnimatedFileImage
+import java.io.File
+
+/** The custom title image, or null when the home top bar shows text. */
+@Composable
+fun homeTitleImageFile(): File? {
+    val preview = LocalThemePreview.current?.visualMedia
+    val titleEnabled = preview?.titleEnabled ?: VisualMediaConfig.titleEnabled
+    if (!titleEnabled) return null
+    return preview?.titleImage ?: VisualMediaConfig.file(LocalContext.current, false)
+}
 
 @Composable
 fun HomeTitleImage() {
     val preview = LocalThemePreview.current?.visualMedia
-    val file = preview?.titleImage ?: VisualMediaConfig.file(LocalContext.current, false)
-    val titleEnabled = preview?.titleEnabled ?: VisualMediaConfig.titleEnabled
-    if (!titleEnabled || file == null) {
+    val file = homeTitleImageFile()
+    if (file == null) {
         Text(homeTitleText())
         return
     }
@@ -31,6 +40,7 @@ fun HomeTitleImage() {
     } else {
         preview?.titleDayOpacity ?: VisualMediaConfig.titleDayOpacity
     }
+    val offset = ((preview?.titleOffsetX ?: VisualMediaConfig.titleOffsetX) * 100f).dp
     AnimatedFileImage(
         file = file,
         scaleType = ImageView.ScaleType.FIT_CENTER,
@@ -39,7 +49,7 @@ fun HomeTitleImage() {
         dim = preview?.titleDim ?: VisualMediaConfig.titleDim,
         modifier = Modifier
             .height(40.dp)
-            .offset(x = ((preview?.titleOffsetX ?: VisualMediaConfig.titleOffsetX) * 100f).dp)
+            .offset(x = offset)
             .alpha(opacity),
     )
 }

@@ -216,6 +216,8 @@ base {
 }
 
 dependencies {
+    lintChecks(project(":lint-rules"))
+
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment)
@@ -231,6 +233,7 @@ dependencies {
     implementation(libs.reorderable)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    debugImplementation(libs.androidx.concurrent.futures)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -252,6 +255,9 @@ dependencies {
     implementation(libs.commonmark.ext.gfm.strikethrough)
     implementation(libs.commonmark.ext.autolink)
     implementation(libs.commonmark.ext.task.list.items)
+    implementation(libs.syntaxmp.tokenizer)
+    implementation(libs.jsoup)
+    implementation(libs.androidsvg)
 
     implementation(libs.androidx.webkit)
 
@@ -269,6 +275,10 @@ dependencies {
 
     implementation(libs.liquid.android)
 
+    implementation(libs.coui.material3)
+
+    implementation(libs.coui.icons)
+
     implementation(libs.coil.compose)
 
     implementation(libs.appiconloader)
@@ -282,6 +292,8 @@ dependencies {
     testImplementation(libs.json)
 
     androidTestImplementation(libs.junit)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
 }

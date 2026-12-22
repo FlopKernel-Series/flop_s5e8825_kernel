@@ -43,6 +43,8 @@
     <string name="module_banner_reset">Sıfırla</string>
 
     <string name="api_marketplace_title">API mağazası</string>
+    <string name="api_marketplace_search_hint">API ara</string>
+    <string name="api_marketplace_no_matches">Eşleşen API yok</string>
     <string name="api_marketplace_subtitle">Paylaşılan afiş API\'leri</string>
     <string name="api_marketplace_empty">Şu anda uygun bir şey yok</string>
     <string name="api_marketplace_error">Mağaza yüklenemedi</string>

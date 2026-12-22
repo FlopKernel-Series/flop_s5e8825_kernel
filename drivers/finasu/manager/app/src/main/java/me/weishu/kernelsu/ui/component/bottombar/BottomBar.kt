@@ -79,9 +79,7 @@ class MainPagerState(
             } finally {
                 if (navJob == myJob) {
                     isNavigating = false
-                    if (pagerState.currentPage != targetIndex) {
-                        destinations.getOrNull(pagerState.currentPage)?.let { selectedDestination = it }
-                    }
+                    syncPage()
                 }
             }
         }
@@ -89,7 +87,7 @@ class MainPagerState(
 
     fun syncPage() {
         if (isNavigating) return
-        val settled = destinations.getOrNull(pagerState.currentPage) ?: return
+        val settled = destinations.getOrNull(pagerState.settledPage) ?: return
         if (settled != selectedDestination) {
             selectedDestination = settled
         }
@@ -100,6 +98,7 @@ class MainPagerState(
      * only a destination that was itself hidden falls back to home.
      */
     suspend fun syncToDestinations() {
+        navJob?.cancel()
         val index = destinations.indexOf(selectedDestination).coerceAtLeast(0)
         if (index != pagerState.currentPage) {
             pagerState.scrollToPage(index)

@@ -33,6 +33,10 @@
     <string name="susfs_uname">uname taklidi</string>
     <string name="susfs_cmdline">cmdline / bootconfig taklidi</string>
     <string name="susfs_add_rule">Kural ekle</string>
+    <string name="susfs_app_path_add">Uygulama yolları ekle</string>
+    <string name="susfs_app_path_hint">Harici veri dizinlerini gizle</string>
+    <string name="susfs_app_path_selected">%1$d uygulama seçildi</string>
+    <string name="susfs_app_path_scope">Seçilen her uygulama için Android/data altında /sdcard ve /data/media yollarını ekler.</string>
     <string name="susfs_batch_add">Birden çok kural ekleyin</string>
     <string name="susfs_batch_hint">Her satıra bir mutlak yol girin. Her satır doğrulamayı geçtikten sonra dosyalar birlikte kaydedilir.</string>
     <string name="susfs_batch_redirect_hint">Her satıra bir kaynak -&gt; hedef çifti girin. Her çift seçilen yönlendirme kapsamını kullanır.</string>

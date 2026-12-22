@@ -43,6 +43,8 @@
     <string name="module_banner_reset">초기화</string>
 
     <string name="api_marketplace_title">API 마켓</string>
+    <string name="api_marketplace_search_hint">API 검색</string>
+    <string name="api_marketplace_no_matches">일치하는 API가 없습니다</string>
     <string name="api_marketplace_subtitle">공유 배너 API</string>
     <string name="api_marketplace_empty">지금은 사용할 수 있는 항목이 없습니다</string>
     <string name="api_marketplace_error">마켓을 불러오지 못했습니다</string>

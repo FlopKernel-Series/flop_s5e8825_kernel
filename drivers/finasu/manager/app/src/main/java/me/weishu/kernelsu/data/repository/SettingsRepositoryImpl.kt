@@ -15,7 +15,9 @@ import me.weishu.kernelsu.data.model.FolkMountMode
 import me.weishu.kernelsu.data.model.FolkZygiskStatus
 import me.weishu.kernelsu.data.model.FolkMountStatus
 import me.weishu.kernelsu.data.model.HomeLayoutStyle
+import me.weishu.kernelsu.data.model.HomeBadge
 import me.weishu.kernelsu.data.model.LayoutVariant
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.model.NomountStatus
 import me.weishu.kernelsu.data.model.ModuleCustomOrderStore
 import me.weishu.kernelsu.data.model.ModuleSortGroup
@@ -41,7 +43,8 @@ import me.weishu.kernelsu.ui.util.setSELinuxEnforcing
 import org.json.JSONObject
 import java.security.SecureRandom
 
-private const val SETTINGS_PREFS = "settings"
+internal const val SETTINGS_PREFS = "settings"
+internal const val KEY_CHECK_PATCH_UPDATE = "check_patch_update"
 private const val KEY_USE_SOFT_REBOOT = "soft_reboot"
 
 /** Partitions backed up by default; the runtime list is filtered by what the device actually has. */
@@ -90,9 +93,17 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getBoolean("check_update", true)
         set(value) = prefs.edit { putBoolean("check_update", value) }
 
+    override var checkPatchUpdate: Boolean
+        get() = prefs.getBoolean(KEY_CHECK_PATCH_UPDATE, true)
+        set(value) = prefs.edit { putBoolean(KEY_CHECK_PATCH_UPDATE, value) }
+
     override var checkModuleUpdate: Boolean
         get() = prefs.getBoolean("module_check_update", true)
         set(value) = prefs.edit { putBoolean("module_check_update", value) }
+
+    override var githubMirror: Boolean
+        get() = prefs.getBoolean("github_mirror", false)
+        set(value) = prefs.edit { putBoolean("github_mirror", value) }
 
     override var themeMode: Int
         get() = prefs.getInt("color_mode", 0)
@@ -129,6 +140,19 @@ class SettingsRepositoryImpl : SettingsRepository {
     override var listWorkingCardModeHidden: Boolean
         get() = prefs.getBoolean("list_working_card_mode_hidden", false)
         set(value) = prefs.edit { putBoolean("list_working_card_mode_hidden", value) }
+
+    override val homeBadge: HomeBadge
+        get() = HomeBadge.fromPreference(prefs.getString("home_badge", null))
+
+    override val homeBadgeText: String
+        get() = prefs.getString("home_badge_text", "").orEmpty()
+
+    override fun setHomeBadge(badge: HomeBadge, customText: String) {
+        prefs.edit {
+            putString("home_badge", badge.name)
+            if (badge == HomeBadge.Custom) putString("home_badge_text", customText)
+        }
+    }
 
     override var hideHomeFingerprint: Boolean
         get() = prefs.getBoolean("hide_home_fingerprint", false)
@@ -206,6 +230,10 @@ class SettingsRepositoryImpl : SettingsRepository {
             prefs.getString("layout_variant", LayoutVariant.M3E)
         )
         set(value) = prefs.edit { putString("layout_variant", LayoutVariant.fromValue(value)) }
+
+    override var uiSkin: String
+        get() = UiSkin.fromValue(prefs.getString("ui_skin", UiSkin.MATERIAL))
+        set(value) = prefs.edit { putString("ui_skin", UiSkin.fromValue(value)) }
 
     override var moduleSortGroups: Set<ModuleSortGroup>
         get() = ModuleSortPriorityStore.decode(prefs.getString(ModuleSortPriorityStore.Key, null))

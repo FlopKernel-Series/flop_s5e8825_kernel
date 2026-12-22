@@ -69,7 +69,7 @@ object FloatingBarConfig {
 
     /** Hide the bar three seconds after the last interaction, until the user touches it again. */
     var autoHide: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_HIDE, true)
+        get() = prefs.getBoolean(KEY_AUTO_HIDE, false)
         set(value) {
             prefs.edit { putBoolean(KEY_AUTO_HIDE, value) }
             notifyChanged()
@@ -77,7 +77,7 @@ object FloatingBarConfig {
 
     /** Hide the bar while the content scrolls down and reveal it while it scrolls up. */
     var swipeHide: Boolean
-        get() = prefs.getBoolean(KEY_SWIPE_HIDE, true)
+        get() = prefs.getBoolean(KEY_SWIPE_HIDE, false)
         set(value) {
             prefs.edit { putBoolean(KEY_SWIPE_HIDE, value) }
             notifyChanged()

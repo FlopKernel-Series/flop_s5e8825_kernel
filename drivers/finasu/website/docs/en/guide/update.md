@@ -107,6 +107,8 @@ The Manager checks for updates after boot by default. With **Settings → Genera
 
    The update card opens the download address in a browser. Use only the APK from the official FinaSU release page; do not mix in Managers from unknown sources or so-called "enhanced" builds.
 
+   The system browser performs this step, so it does not go through the Manager and "Settings → General → GitHub download acceleration" does not apply to it; when GitHub is slow here, handle it in the browser or at your system proxy.
+
 4. **Install over the existing app**
 
    Android only allows an APK with the same signature to install over the existing app. If the signature differs, the old Manager must be uninstalled first, and whether the kernel accepts the new Manager also depends on the certificates it trusts.

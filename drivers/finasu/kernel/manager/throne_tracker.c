@@ -11,6 +11,7 @@
 #include <linux/version.h>
 
 #include "policy/allowlist.h"
+#include "policy/uid_policy.h"
 #include "manager/apk_sign.h"
 #include "klog.h" // IWYU pragma: keep
 #include "manager/dynamic_manager.h"
@@ -18,6 +19,22 @@
 #include "manager/throne_tracker.h"
 
 uid_t ksu_manager_appid = KSU_INVALID_APPID;
+
+void ksu_set_manager_appid(uid_t appid)
+{
+    bool changed;
+
+    mutex_lock(&ksu_uid_policy_mutex);
+    changed = ksu_manager_appid != appid;
+    if (changed) {
+        WRITE_ONCE(ksu_manager_appid, appid);
+        ksu_uid_policy_changed();
+    }
+    mutex_unlock(&ksu_uid_policy_mutex);
+
+    if (changed)
+        ksu_uid_policy_notify();
+}
 
 #define SYSTEM_PACKAGES_LIST_PATH "/data/system/packages.list"
 
@@ -65,7 +82,7 @@ static void note_candidate_manager(const char *apk, struct list_head *uid_data, 
         if (strncmp(np->package, pkg, KSU_MAX_PACKAGE_NAME) == 0) {
             pr_info("Noting dynamic manager candidate: %s(uid=%d), name=%s\n", pkg, np->uid,
                     match->name ? match->name : "unknown");
-            ksu_dynamic_manager_note_scanned(np->uid, match);
+            ksu_dynamic_manager_note_scanned(np->uid, pkg, match);
             break;
         }
     }
@@ -426,6 +443,9 @@ static void do_track_throne(bool prune_only)
     struct uid_data *np;
     struct uid_data *n;
 
+#ifdef CONFIG_KSU_DYNAMIC_MANAGER
+    ksu_dynamic_manager_prune(is_uid_exist, &uid_list);
+#endif
     if (prune_only)
         goto prune;
 

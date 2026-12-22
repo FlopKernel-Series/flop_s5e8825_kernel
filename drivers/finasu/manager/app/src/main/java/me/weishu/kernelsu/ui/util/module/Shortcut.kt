@@ -9,9 +9,11 @@ import android.net.Uri
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import com.topjohnwu.superuser.io.SuFile
@@ -104,7 +106,7 @@ object Shortcut {
         Log.d(TAG, "$logPrefix: shortcutId=$shortcutId, hasPinned=$hasPinned")
 
         val iconCompat = createShortcutIcon(context, iconUri)
-        val finalIcon = iconCompat ?: IconCompat.createWithResource(context, R.mipmap.ic_launcher_default)
+        val finalIcon = iconCompat ?: IconCompat.createWithBitmap(defaultIconBitmap(context))
 
         val shortcut = ShortcutInfoCompat.Builder(context, shortcutId)
             .setShortLabel(name)
@@ -193,6 +195,9 @@ object Shortcut {
     fun deleteModuleWebUiShortcut(context: Context, moduleId: String) {
         deleteShortcut(context, "module_webui_$moduleId")
     }
+
+    internal fun defaultIconBitmap(context: Context): Bitmap =
+        checkNotNull(ContextCompat.getDrawable(context, R.mipmap.ic_launcher_default)).toBitmap()
 
     fun loadShortcutBitmap(context: Context, iconUri: String?): Bitmap? {
         if (iconUri.isNullOrBlank()) {

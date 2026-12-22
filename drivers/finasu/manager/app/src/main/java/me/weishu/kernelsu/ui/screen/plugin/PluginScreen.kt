@@ -16,6 +16,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.theme.LocalThemePreview
@@ -81,9 +83,17 @@ fun PluginPager(
         )
     }
 
-    PluginPagerMaterial(
-        uiState = uiState,
-        actions = actions,
-        bottomInnerPadding = bottomInnerPadding,
-    )
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        PluginPagerCoui(
+            uiState = uiState,
+            actions = actions,
+            bottomInnerPadding = bottomInnerPadding,
+        )
+    } else {
+        PluginPagerMaterial(
+            uiState = uiState,
+            actions = actions,
+            bottomInnerPadding = bottomInnerPadding,
+        )
+    }
 }

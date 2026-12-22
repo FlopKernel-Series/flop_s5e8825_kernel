@@ -8,6 +8,8 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.theme.ColorMode
 import me.weishu.kernelsu.ui.viewmodel.SettingsViewModel
@@ -43,5 +45,9 @@ fun ColorPaletteScreen() {
         onSetColorSpec = viewModel::setColorSpec,
     )
 
-    ColorPaletteScreenMaterial(state, actions)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        ColorPaletteScreenCoui(state, actions)
+    } else {
+        ColorPaletteScreenMaterial(state, actions)
+    }
 }

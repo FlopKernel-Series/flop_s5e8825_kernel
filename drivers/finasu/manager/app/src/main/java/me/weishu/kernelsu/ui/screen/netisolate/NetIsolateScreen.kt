@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.WifiOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -64,10 +63,13 @@ import me.weishu.kernelsu.data.netisolate.NetIsolatePolicy
 import me.weishu.kernelsu.data.netisolate.NetIsolateStatus
 import me.weishu.kernelsu.data.netisolate.mode
 import me.weishu.kernelsu.data.netisolate.supportsMode
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.uts.UtsTarget
 import me.weishu.kernelsu.data.uts.UtsTargetApp
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.AppIconImage
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
+import me.weishu.kernelsu.ui.component.material.FolkAlertDialog
 import me.weishu.kernelsu.ui.component.material.SegmentedColumn
 import me.weishu.kernelsu.ui.component.material.SegmentedItem
 import me.weishu.kernelsu.ui.component.material.SegmentedListItem
@@ -134,49 +136,38 @@ fun NetIsolateScreen() {
         }
     }
 
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        NetIsolateCoui(state = state, viewModel = viewModel, snackbar = snackbar)
+        return
+    }
+
     if (confirmClear) {
-        AlertDialog(
+        FolkAlertDialog(
+            title = stringResource(R.string.netisolate_clear),
             onDismissRequest = { confirmClear = false },
-            title = { Text(stringResource(R.string.netisolate_clear)) },
-            text = { Text(stringResource(R.string.netisolate_clear_summary)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmClear = false
-                        viewModel.clear()
-                    },
-                ) {
-                    Text(stringResource(R.string.netisolate_clear))
-                }
+            message = stringResource(R.string.netisolate_clear_summary),
+            confirmText = stringResource(R.string.netisolate_clear),
+            onConfirm = {
+                confirmClear = false
+                viewModel.clear()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+            destructive = true,
+            dismissText = stringResource(android.R.string.cancel),
         )
     }
 
     if (confirmClearEvents) {
-        AlertDialog(
+        FolkAlertDialog(
+            title = stringResource(R.string.netisolate_events_clear),
             onDismissRequest = { confirmClearEvents = false },
-            title = { Text(stringResource(R.string.netisolate_events_clear)) },
-            text = { Text(stringResource(R.string.netisolate_events_clear_confirm)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmClearEvents = false
-                        viewModel.clearEvents()
-                    },
-                ) {
-                    Text(stringResource(R.string.netisolate_events_clear))
-                }
+            message = stringResource(R.string.netisolate_events_clear_confirm),
+            confirmText = stringResource(R.string.netisolate_events_clear),
+            onConfirm = {
+                confirmClearEvents = false
+                viewModel.clearEvents()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmClearEvents = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+            destructive = true,
+            dismissText = stringResource(android.R.string.cancel),
         )
     }
 
@@ -709,7 +700,7 @@ private fun NetIsolateEventRow(
     )
 }
 
-private fun formatNetIsolateTime(timestampNanos: Long): String {
+internal fun formatNetIsolateTime(timestampNanos: Long): String {
     val ageMillis = (SystemClock.uptimeMillis() - timestampNanos / 1_000_000).coerceAtLeast(0)
     val epochMillis = System.currentTimeMillis() - ageMillis
     return NETISOLATE_EVENT_TIME.format(
@@ -717,7 +708,7 @@ private fun formatNetIsolateTime(timestampNanos: Long): String {
     )
 }
 
-private fun formatNetIsolateEndpoint(event: NetIsolateEvent): String {
+internal fun formatNetIsolateEndpoint(event: NetIsolateEvent): String {
     if (event.address.isBlank()) {
         return when (event.family) {
             "inet" -> "AF_INET"

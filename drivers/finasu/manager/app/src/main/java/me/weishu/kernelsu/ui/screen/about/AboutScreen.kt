@@ -1,21 +1,17 @@
 package me.weishu.kernelsu.ui.screen.about
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.dropUnlessResumed
 import me.weishu.kernelsu.BuildConfig
 import me.weishu.kernelsu.R
-import me.weishu.kernelsu.ui.component.onboarding.FirstRunGuide
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 
 @Composable
-fun AboutScreen() {
-    var showGuide by remember { mutableStateOf(false) }
+fun AboutScreen(onShowGuide: () -> Unit) {
     val navigator = LocalNavigator.current
     val uriHandler = LocalUriHandler.current
     val htmlString = stringResource(
@@ -32,11 +28,12 @@ fun AboutScreen() {
     val actions = AboutScreenActions(
         onBack = dropUnlessResumed { navigator.pop() },
         onOpenLink = uriHandler::openUri,
-        onShowGuide = { showGuide = true },
+        onShowGuide = onShowGuide,
     )
 
-    AboutScreenMaterial(state, actions)
-    if (showGuide) {
-        FirstRunGuide(onDismiss = { showGuide = false })
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        AboutScreenCoui(state, actions)
+    } else {
+        AboutScreenMaterial(state, actions)
     }
 }

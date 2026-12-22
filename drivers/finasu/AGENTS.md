@@ -25,7 +25,7 @@ expects users to install as modules are vendored into this repository and driven
 /userspace/nomount/           # Vendored NoMount kernel module sources (C, built per KMI)
 /userspace/sui/               # Vendored Sui payload - Shizuku API backend (Gradle)
 /manager/                     # Android manager app - Kotlin/Jetpack Compose UI
-/website/                     # Documentation website - VitePress
+/website/                     # Documentation website - VuePress 2 + Plume
 /js/                          # JavaScript library for module WebUI
 /.github/workflows/           # CI/CD workflows for building and testing
 /scripts/                     # Build and device-test automation scripts
@@ -139,13 +139,28 @@ Important: Manager build REQUIRES ksud binaries to be present in `jniLibs` befor
 
 ### Website (`website/`)
 
-The committed lockfile is `website/yarn.lock` and CI installs with `--frozen-lockfile`, so use yarn:
+VuePress 2 with `vuepress-theme-plume`; the committed lockfile is `website/pnpm-lock.yaml`, so use pnpm:
 
 ```bash
 cd website
-yarn install --frozen-lockfile
-yarn docs:build  # Production build
+pnpm install --frozen-lockfile
+pnpm docs:build  # Production build
 ```
+
+`scripts/prepare-lkm-assets.mjs` stages the browser patcher and the per-architecture `ksuinit` into
+`docs/.vuepress/public/` (`./build.sh ksuinit` produces those). Kernel modules are never staged:
+`docs/.vuepress/public/tools/patcher.worker.js` fetches `<arch>_<kmi>_kernelsu.ko` from the newest
+release at patch time (falling back to the release bundle, and to the staged `ksuinit` when the
+bundle ships none). GitHub release downloads carry no CORS header, so they go through the mirror list
+in that worker, kept in the same order as `manager/.../data/network/GithubMirror.kt`. Keep
+`SUPPORTED_KMIS` in `theme/components/LkmPatcher.vue` in step with the release matrix.
+
+The site is built by EdgeOne Pages from the repository, so the build host has neither a Rust
+toolchain nor the DDK: the built wasm and the per-architecture `ksuinit` are committed. Rebuild the
+wasm with `LKM_REBUILD_WASM=1 pnpm docs:build` after touching `tools/lkm-patcher`.
+
+A dev server started before that staging keeps a stale public directory, so `/lkm/*` then falls back
+to the SPA HTML and the patcher cannot find `ksuinit`. Restart `pnpm docs:dev` after staging.
 
 ### JavaScript Web UI (`js/`)
 
@@ -158,6 +173,8 @@ yarn docs:build  # Production build
 - Do not skip the `cargo ndk` steps; plain `cargo check` will not validate Android targets.
 - Manager builds fail if `libksud.so` is missing; create it before any Gradle command.
 - For a release APK use `./build.sh all` (or at least `./build.sh ksud apk repack`) rather than shipping a hand-built `assembleRelease` output.
+- For manual Manager validation on a device with the signed app, build with `APP_BUILD_TYPE=debug ./build.sh apk repack`. Verify the APK's V2 signature and match its signing certificate to the installed `me.yuki.fina` before updating in place with `adb install -r`.
+- Run `./gradlew :app:connectedDebugAndroidTest` with `-PIS_PR_BUILD=true` on a phone holding the signed app: the default package replaces `me.yuki.fina`, losing its data, while the PR build installs `me.yuki.fina.pr` beside it.
 - FolkZygisk is not unconditionally active: it stands down when another Zygisk provider is installed, so the built-in engine alone does not prove Zygisk is running.
 - SUSFS controls only work on kernels that already carry the kernel-side SUSFS patch; never describe the module as providing SUSFS.
 - NoMount is a second kernel module built per KMI. A single-KMI local build silently ships NoMount for one KMI only.

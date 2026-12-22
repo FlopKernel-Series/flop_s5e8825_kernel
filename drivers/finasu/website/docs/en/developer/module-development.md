@@ -192,6 +192,7 @@ Do not hardcode `/data/adb/modules/<current module>/` and then copy the script e
 
 | Stage | File | Blocking | When to use |
 | --- | --- | --- | --- |
+| `emulated-soft-reboot` | `emulated-soft-reboot.sh` | Yes, the stage shares roughly 5 seconds | Soft reboot only: stop daemons and free resources before userspace stops |
 | `post-fs-data` | `post-fs-data.sh` | Yes, with a timeout budget | Data preparation that must run as early as possible |
 | `post-mount` | `post-mount.sh` | Shares the budget of the previous stage | Work that needs the module file view already in place |
 | `service` | `service.sh` | No, dispatched in the background | Service startup, resident processes |
@@ -204,6 +205,27 @@ Do not hardcode `/data/adb/modules/<current module>/` and then copy the script e
 There is no stable global ordering guarantee between scripts of regular modules. Stage scripts of a Metamodule run before regular modules. When modules need to cooperate, use explicit marker files, timeouts and idempotent logic, and do not rely on directory traversal order.
 
 In safe mode, `ksud` skips common/module boot scripts and disables modules. Treating "not executed in safe mode" as a broken script leads to wrong conclusions.
+
+## Soft Reboot
+
+**Soft reboot** in the Manager, or `ksud soft-reboot`, restarts only the Android userspace, not the kernel. It applies pending module installs, updates, removals and enable/disable changes, and it works in late-load (jailbreak) mode too.
+
+The order is:
+
+1. Reset `sys.boot_completed` to 0
+2. Run the `emulated-soft-reboot` stage (blocking, the whole stage shares roughly 5 seconds)
+3. Stop the Android userspace and wait for services to exit
+4. Run the `post-fs-data` stage (module updates/removals, `sepolicy.rule`, `post-fs-data.sh`, `system.prop`, mount stage scripts)
+5. Start the Android userspace and run the `service` stage
+6. Wait for `sys.boot_completed`, then run the `boot-completed` stage
+
+The `init` process does not restart, so `preinit`, `initrc` injection and kernel module loading do not run again; `sepolicy.rule` rules already loaded stay in the kernel, and new rules are only appended after them. Replacing a kernel module or changing preinit assets still needs a full reboot.
+
+### emulated-soft-reboot.sh
+
+A module can ship `emulated-soft-reboot.sh` to clean up before userspace stops and `post-fs-data` runs again, for example to stop a daemon or release resources. Common scripts go in `/data/adb/emulated-soft-reboot.d/` and must be executable.
+
+The order matches the other stages: `emulated-soft-reboot.d/` → Metamodule → enabled modules. The stage shares a budget of roughly 5 seconds; once it runs out, `ksud` stops waiting and continues the soft reboot without killing scripts that are still running. Safe mode skips this stage.
 
 ## Other Entries in the Module Directory
 

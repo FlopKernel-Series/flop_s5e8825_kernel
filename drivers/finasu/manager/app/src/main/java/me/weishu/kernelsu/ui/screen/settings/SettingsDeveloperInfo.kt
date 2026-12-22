@@ -19,8 +19,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
@@ -38,7 +39,17 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.sheet.BottomSheet
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.theme.CouiTheme
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
+import me.weishu.kernelsu.ui.component.coui.CouiCard
+import me.weishu.kernelsu.ui.component.coui.CouiListItem
+import me.weishu.kernelsu.ui.component.coui.ManagerNextIcon
+import me.weishu.kernelsu.ui.component.coui.rememberCouiTextStyle
 import me.weishu.kernelsu.ui.component.material.FolkFilledTonalButton
 import me.weishu.kernelsu.wallpaper.LocalFolkWallpaperTokens
 
@@ -66,6 +77,11 @@ private const val DEVELOPER_AVATAR_URL =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsDeveloperInfo(showDialog: MutableState<Boolean>) {
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        CouiDeveloperInfo(showDialog)
+        return
+    }
+
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
 
@@ -74,7 +90,10 @@ internal fun SettingsDeveloperInfo(showDialog: MutableState<Boolean>) {
     CompositionLocalProvider(LocalFolkWallpaperTokens provides null) {
         ModalBottomSheet(
             onDismissRequest = { showDialog.value = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
             Column(
@@ -179,6 +198,95 @@ internal fun SettingsDeveloperInfo(showDialog: MutableState<Boolean>) {
 
                 Spacer(modifier = Modifier.height(16.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun CouiDeveloperInfo(visible: MutableState<Boolean>) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val colors = CouiPageDefaults.themeColors(CouiTheme.isDark)
+
+    BottomSheet(
+        visible = visible,
+        onDismissRequest = { visible.value = false },
+        titleContent = {
+            Text(
+                text = "Matsuzaka Yuki",
+                style = rememberCouiTextStyle(CouiTextKind.SheetTitle),
+            )
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .clip(CircleShape)
+                    .background(colors.card),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(DEVELOPER_AVATAR_URL)
+                        .crossfade(true)
+                        .memoryCachePolicy(CachePolicy.DISABLED)
+                        .diskCachePolicy(CachePolicy.DISABLED)
+                        .build(),
+                    contentDescription = stringResource(R.string.developer_profile_picture),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = stringResource(R.string.developer_and_maintainer),
+                style = rememberCouiTextStyle(CouiTextKind.ItemSummary),
+                color = colors.accent,
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "\"きょうも いちにち、おつかれさま\"",
+                textAlign = TextAlign.Center,
+                style = rememberCouiTextStyle(CouiTextKind.ItemSummary),
+                color = colors.summary,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            CouiCard {
+                CouiListItem(
+                    onClick = { uriHandler.openUri(DEVELOPER_GITHUB_URL) },
+                    headlineContent = { Text(stringResource(R.string.github)) },
+                    leadingContent = { Icon(painterResource(R.drawable.github), null) },
+                    trailingContent = { ManagerNextIcon() },
+                )
+                CouiListItem(
+                    onClick = { uriHandler.openUri(DEVELOPER_TELEGRAM_URL) },
+                    headlineContent = { Text(stringResource(R.string.telegram)) },
+                    leadingContent = { Icon(painterResource(R.drawable.telegram), null) },
+                    trailingContent = { ManagerNextIcon() },
+                )
+                CouiListItem(
+                    onClick = { uriHandler.openUri(DEVELOPER_DONATE_URL) },
+                    headlineContent = { Text(stringResource(R.string.support_or_donate)) },
+                    leadingContent = { Icon(Icons.Filled.Coffee, null) },
+                    trailingContent = { ManagerNextIcon() },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

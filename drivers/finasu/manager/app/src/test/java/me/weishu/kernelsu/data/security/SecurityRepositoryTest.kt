@@ -3,7 +3,9 @@ package me.weishu.kernelsu.data.security
 import android.content.SharedPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
 
@@ -45,254 +47,182 @@ class SecurityRepositoryTest {
         }
     }
 
-    private fun repository(prefs: Prefs, clock: () -> Long = { 0L }) =
-        SecurityRepositoryImpl(prefs.prefs, worker = Dispatchers.Unconfined, elapsedRealtime = clock)
+    private fun repository(prefs: Prefs, canAuthenticate: () -> Boolean = { true }) =
+        SecurityRepositoryImpl(prefs.prefs, Dispatchers.Unconfined, canAuthenticate)
 
-    private val pin = "1234".toCharArray()
-    private val pattern = requireNotNull(Credentials.patternSecret(listOf(0, 3, 6, 7)))
-
-    @Test fun storedBiometricPolicyDegradesWhenTheDeviceHasNoFingerprint() = runBlocking {
-        val prefs = Prefs()
-        prefs.values["config"] = "{\"version\":2,\"default\":\"biometric\",\"fallback\":false,\"targets\":{}}"
-        val repo = SecurityRepositoryImpl(
-            prefs.prefs,
-            worker = Dispatchers.Unconfined,
-            elapsedRealtime = { 0L },
-            biometricSupported = { false },
-        )
-        repo.initialize()
-        assertEquals(AuthMethod.NONE, repo.state.value.config.defaultMethod)
-        assertEquals(AuthMethod.NONE, repo.state.value.config.methodFor(SecurityTarget.APP_START))
-        assertFalse(repo.state.value.storageError)
-        // The downgrade is persisted, so a later launch never reports biometric again.
-        assertTrue(prefs.values.getValue("config").contains("\"default\":\"none\""))
-    }
-
-    @Test fun freshInstallationLoadsUnprotectedAndWithoutCredentials() = runBlocking {
+    @Test fun freshInstallationIsOff() = runBlocking {
         val repo = repository(Prefs())
         assertFalse(repo.state.value.loaded)
         repo.initialize()
         val state = repo.state.value
         assertTrue(state.loaded)
         assertFalse(state.storageError)
-        assertFalse(state.hasAnyCredential())
-        assertEquals(CredentialStatus.ABSENT, state.pinStatus)
-        assertEquals(CredentialStatus.ABSENT, state.patternStatus)
-        assertEquals(AuthMethod.NONE, state.config.defaultMethod)
+        assertFalse(state.config.enabled)
+        SecurityTarget.entries.forEach { assertFalse(state.config.isProtected(it)) }
     }
 
-    @Test fun pinRejectsWrongFormatsAndBothCredentialsCanCoexist() = runBlocking {
-        val repo = repository(Prefs())
-        assertEquals(CredentialResult.InvalidFormat, repo.set(CredentialKind.PIN, "12".toCharArray()))
-        assertEquals(CredentialStatus.ABSENT, repo.state.value.pinStatus)
-        assertEquals(CredentialResult.Success, repo.set(CredentialKind.PIN, pin))
-        assertEquals(CredentialResult.AlreadySet, repo.set(CredentialKind.PIN, pin))
-        assertEquals(CredentialResult.InvalidFormat, repo.verify(CredentialKind.PATTERN, pin))
-        assertEquals(CredentialResult.Success, repo.set(CredentialKind.PATTERN, pattern))
-        assertEquals(CredentialResult.Incorrect, repo.verify(CredentialKind.PIN, "9999".toCharArray()))
-        assertEquals(CredentialResult.Success, repo.verify(CredentialKind.PIN, pin))
-        assertEquals(CredentialResult.Success, repo.verify(CredentialKind.PATTERN, pattern))
-        assertEquals(CredentialStatus.READY, repo.state.value.pinStatus)
-        assertEquals(CredentialStatus.READY, repo.state.value.patternStatus)
-    }
-
-    @Test fun policyRequiringAMissingCredentialIsRefused() = runBlocking {
-        val repo = repository(Prefs())
-        assertFalse(repo.updateConfig(SecurityConfig.create(AuthMethod.PIN)))
-        assertFalse(repo.updateConfig(SecurityConfig.create(allowCredentialFallback = true)))
-        assertEquals(CredentialResult.Success, repo.set(CredentialKind.PIN, pin))
-        assertTrue(repo.updateConfig(SecurityConfig.create(AuthMethod.PIN)))
-        assertEquals(AuthMethod.PIN, repo.state.value.config.defaultMethod)
-    }
-
-    @Test fun repeatedFailuresBackOffAndSuccessResetsTheCounter() = runBlocking {
-        var now = 0L
-        val repo = repository(Prefs()) { now }
-        repo.set(CredentialKind.PIN, pin)
-        repeat(5) { assertEquals(CredentialResult.Incorrect, repo.verify(CredentialKind.PIN, "9999".toCharArray())) }
-        assertEquals(CredentialResult.RetryAfter(1_000L), repo.verify(CredentialKind.PIN, pin))
-        now = 1_000L
-        assertEquals(CredentialResult.Success, repo.verify(CredentialKind.PIN, pin))
-        assertEquals(CredentialResult.Incorrect, repo.verify(CredentialKind.PIN, "9999".toCharArray()))
-        assertEquals(CredentialResult.Success, repo.verify(CredentialKind.PIN, pin))
-    }
-
-    @Test fun legacyAndInterpolatedPatternFormsVerifyEachOther() = runBlocking {
-        val legacy = "0-2-5-8".toCharArray()
-        val interpolated = requireNotNull(Credentials.patternSecret(listOf(0, 2, 5, 8), interpolate = true))
-        val legacyRepo = repository(Prefs())
-        assertEquals(CredentialResult.Success, legacyRepo.set(CredentialKind.PATTERN, legacy))
-        assertEquals(CredentialResult.Success, legacyRepo.verify(CredentialKind.PATTERN, interpolated))
-        assertEquals(CredentialResult.Success, legacyRepo.verify(CredentialKind.PATTERN, legacy))
-
-        val interpolatedRepo = repository(Prefs())
-        assertEquals(CredentialResult.Success, interpolatedRepo.set(CredentialKind.PATTERN, interpolated))
-        assertEquals(CredentialResult.Success, interpolatedRepo.verify(CredentialKind.PATTERN, legacy))
-    }
-
-    @Test fun aWrongPatternCountsAsOneFailedAttempt() = runBlocking {
-        var now = 0L
-        val repo = repository(Prefs()) { now }
-        val wrong = "0-1-2-5".toCharArray()
-        assertEquals(CredentialResult.Success, repo.set(CredentialKind.PATTERN, pattern))
-        repeat(5) { assertEquals(CredentialResult.Incorrect, repo.verify(CredentialKind.PATTERN, wrong)) }
-        assertEquals(CredentialResult.RetryAfter(1_000L), repo.verify(CredentialKind.PATTERN, pattern))
-        now = 1_000L
-        assertEquals(CredentialResult.Success, repo.verify(CredentialKind.PATTERN, pattern))
-    }
-
-    @Test fun changingRequiresTheOldSecretAndClearingRestoresThePolicy() = runBlocking {
-        val repo = repository(Prefs())
-        val replacement = "654321".toCharArray()
-        assertEquals(CredentialResult.Success, repo.set(CredentialKind.PIN, pin))
-        assertTrue(repo.updateConfig(SecurityConfig.create(AuthMethod.PIN,
-            mapOf(SecurityTarget.APP_START to AuthMethod.PIN), true)))
-        assertEquals(CredentialResult.Incorrect, repo.change(CredentialKind.PIN, "9999".toCharArray(), replacement))
-        assertEquals(CredentialResult.Success, repo.change(CredentialKind.PIN, pin, replacement))
-        assertEquals(CredentialResult.Incorrect, repo.clear(CredentialKind.PIN, pin))
-        assertEquals(CredentialResult.Success, repo.clear(CredentialKind.PIN, replacement))
-        val state = repo.state.value
-        assertEquals(CredentialStatus.ABSENT, state.pinStatus)
-        assertEquals(AuthMethod.NONE, state.config.defaultMethod)
-        assertEquals(AuthMethod.NONE, state.config.methodFor(SecurityTarget.APP_START))
-        assertFalse(state.config.allowCredentialFallback)
-    }
-
-    @Test fun corruptedRecordAndFailedWritesNeverLookUnprotected() = runBlocking {
-        val corrupt = repository(Prefs().also { it.values["pin_record"] = "invalid" })
-        corrupt.initialize()
-        assertTrue(corrupt.state.value.storageError)
-        assertEquals(CredentialStatus.CORRUPT, corrupt.state.value.pinStatus)
-        assertEquals(CredentialResult.StorageError, corrupt.verify(CredentialKind.PIN, pin))
-        assertFalse(corrupt.updateConfig(SecurityConfig.create()))
-        val failed = repository(Prefs().also { it.canCommit = false })
-        assertEquals(CredentialResult.StorageError, failed.set(CredentialKind.PIN, pin))
-        assertTrue(failed.state.value.storageError)
-    }
-
-    @Test fun configurationAndCredentialsSurviveReloading() = runBlocking {
+    @Test fun switchAndTargetsSurviveReloading() = runBlocking {
         val prefs = Prefs()
         val repo = repository(prefs)
-        assertEquals(CredentialResult.Success, repo.set(CredentialKind.PATTERN, pattern))
-        assertTrue(repo.updateConfig(SecurityConfig.create(AuthMethod.PATTERN)))
+        val targets = setOf(SecurityTarget.MODULE_INSTALL, SecurityTarget.REBOOT)
+        assertTrue(repo.updateConfig(SecurityConfig.create(enabled = true, protectedTargets = targets)))
         val restored = repository(prefs)
         restored.initialize()
         assertFalse(restored.state.value.storageError)
-        assertEquals(AuthMethod.PATTERN, restored.state.value.config.defaultMethod)
-        assertEquals(CredentialResult.Success, restored.verify(CredentialKind.PATTERN, pattern))
+        assertTrue(restored.state.value.config.enabled)
+        assertEquals(targets, restored.state.value.config.protectedTargets)
     }
 
-    @Test fun clearingOneCredentialRemovesOnlyItsPoliciesAndSurvivesReloading() = runBlocking {
-        CredentialKind.entries.forEach { removed ->
-            val prefs = Prefs()
-            val repo = repository(prefs)
-            repo.set(CredentialKind.PIN, pin)
-            repo.set(CredentialKind.PATTERN, pattern)
-            val removedMethod = if (removed == CredentialKind.PIN) AuthMethod.PIN else AuthMethod.PATTERN
-            val remainingMethod = if (removed == CredentialKind.PIN) AuthMethod.PATTERN else AuthMethod.PIN
-            assertTrue(repo.updateConfig(SecurityConfig.create(
-                removedMethod,
-                mapOf(SecurityTarget.THEME_IMPORT to remainingMethod, SecurityTarget.APP_START to removedMethod),
-                allowCredentialFallback = true,
-            )))
-            val secret = if (removed == CredentialKind.PIN) pin else pattern
-            assertEquals(CredentialResult.Success, repo.clear(removed, secret))
-            val restored = repository(prefs)
-            restored.initialize()
-            assertFalse(restored.state.value.storageError)
-            assertEquals(AuthMethod.NONE, restored.state.value.config.defaultMethod)
-            assertEquals(AuthMethod.NONE, restored.state.value.config.methodFor(SecurityTarget.APP_START))
-            assertEquals(remainingMethod, restored.state.value.config.methodFor(SecurityTarget.THEME_IMPORT))
-            assertTrue(restored.state.value.config.allowCredentialFallback)
-            assertEquals(CredentialStatus.ABSENT, restored.state.value.statusOf(removed))
-        }
-    }
-
-    @Test fun malformedOrUnsupportedPoliciesFailClosedWithoutBeingOverwritten() = runBlocking {
-        listOf(
-            "{\"version\":2,\"default\":\"unknown\",\"fallback\":false,\"targets\":{}}",
-            "{\"version\":4,\"default\":\"none\",\"fallback\":false,\"targets\":{}}",
-            "{\"version\":2.5,\"default\":\"none\",\"fallback\":false,\"targets\":{}}",
-            "{\"version\":\"2\",\"default\":\"none\",\"fallback\":false,\"targets\":{}}",
-            "{\"version\":2,\"default\":\"password\",\"fallback\":false,\"targets\":{}}",
-            "{\"version\":2,\"default\":\"none\",\"fallback\":\"false\",\"targets\":{}}",
-            "{\"version\":2,\"fallback\":false,\"targets\":{}}",
-            "{\"version\":2,\"default\":\"none\",\"fallback\":false,\"targets\":{\"app_start\":\"unknown\"}}",
-            "{\"version\":2,\"default\":\"none\",\"fallback\":false,\"targets\":[]}",
-            "{\"version\":2,\"default\":\"none\",\"fallback\":false,\"targets\":{\"unknown\":\"none\"}}",
-            "{\"version\":1,\"default\":\"none\",\"fallback\":false,\"targets\":{\"app_start\":\"unknown\"}}",
-            "{\"version\":1,\"default\":\"none\",\"fallback\":false,\"targets\":{\"unknown\":\"none\"}}",
-            "{\"version\":3,\"default\":\"none\",\"fallback\":false,\"targets\":{\"settings\":\"none\"}}",
-        ).forEach { raw ->
-            val prefs = Prefs().also { it.values["config"] = raw }
-            val repo = repository(prefs)
-            repo.initialize()
-            assertTrue(repo.state.value.storageError)
-            assertFalse(repo.updateConfig(SecurityConfig.create()))
-            assertEquals(raw, prefs.values["config"])
-        }
-    }
-
-    @Test fun retiredPasswordPolicyMigratesWithoutDroppingBiometricOverrides() = runBlocking {
+    @Test fun legacyBiometricPolicyTurnsTheSwitchOn() = runBlocking {
         val prefs = Prefs()
-        prefs.values["config"] = "{\"version\":1,\"default\":\"password\",\"fallback\":true," +
-            "\"targets\":{\"app_start\":\"biometric\",\"settings\":\"password\"}}"
-        prefs.values["password_record"] = "retired"
+        prefs.values["config"] =
+            "{\"version\":2,\"default\":\"biometric\",\"fallback\":false,\"targets\":{\"module_install\":\"none\"}}"
         val repo = repository(prefs)
         repo.initialize()
         assertFalse(repo.state.value.storageError)
-        assertEquals(AuthMethod.NONE, repo.state.value.config.defaultMethod)
-        assertEquals(AuthMethod.BIOMETRIC, repo.state.value.config.methodFor(SecurityTarget.APP_START))
-        assertEquals(AuthMethod.NONE, repo.state.value.config.methodFor(SecurityTarget.THEME_IMPORT))
-        assertFalse(repo.state.value.config.allowCredentialFallback)
-        assertFalse(prefs.values.containsKey("password_record"))
-        assertTrue(prefs.values.getValue("config").contains("\"version\":3"))
+        assertTrue(repo.state.value.config.enabled)
+        assertFalse(repo.state.value.config.isProtected(SecurityTarget.MODULE_INSTALL))
+        assertTrue(repo.state.value.config.isProtected(SecurityTarget.REBOOT))
+        assertTrue(prefs.values.getValue("config").contains("\"version\":5"))
+    }
+
+    @Test fun legacyCredentialPoliciesStayProtectedAfterMigration() = runBlocking {
+        val prefs = Prefs()
+        prefs.values["config"] =
+            "{\"version\":3,\"default\":\"pin\",\"fallback\":true,\"targets\":{\"module_flash\":\"none\"}}"
+        prefs.values["pin_record"] = "retired"
+        val repo = repository(prefs)
+        repo.initialize()
+        assertFalse(repo.state.value.storageError)
+        assertTrue(repo.state.value.config.enabled)
+        assertTrue(repo.state.value.config.isProtected(SecurityTarget.MODULE_INSTALL))
+        assertFalse(repo.state.value.config.isProtected(SecurityTarget.MODULE_FLASH))
+        assertFalse(prefs.values.containsKey("pin_record"))
     }
 
     @Test fun legacyModuleManagementPolicyMigratesToBothTriggers() = runBlocking {
         for (version in 1..2) {
-            for (method in listOf(AuthMethod.NONE, AuthMethod.BIOMETRIC)) {
+            for (method in listOf("none", "biometric")) {
                 val prefs = Prefs()
                 prefs.values["config"] = "{\"version\":$version,\"default\":\"biometric\",\"fallback\":false," +
-                    "\"targets\":{\"module_manage\":\"${method.key}\",\"settings\":\"biometric\"}}"
+                    "\"targets\":{\"module_manage\":\"$method\",\"settings\":\"biometric\"}}"
                 val repo = repository(prefs)
                 repo.initialize()
                 assertFalse(repo.state.value.storageError)
-                assertEquals(method, repo.state.value.config.methodFor(SecurityTarget.MODULE_UNINSTALL))
-                assertEquals(method, repo.state.value.config.methodFor(SecurityTarget.MODULE_DISABLE))
-                assertFalse(prefs.values.getValue("config").contains("settings"))
+                val expected = method != "none"
+                assertTrue(repo.state.value.config.isProtected(SecurityTarget.MODULE_UNINSTALL) == expected)
+                assertTrue(repo.state.value.config.isProtected(SecurityTarget.MODULE_DISABLE) == expected)
                 assertFalse(prefs.values.getValue("config").contains("module_manage"))
-                val restored = repository(prefs)
-                restored.initialize()
-                assertFalse(restored.state.value.storageError)
-                assertEquals(repo.state.value.config, restored.state.value.config)
+                assertFalse(prefs.values.getValue("config").contains("settings"))
             }
         }
     }
 
-    @Test fun versionTwoMigrationPreservesCredentialFallback() = runBlocking {
+    @Test fun retiredTargetsAreDroppedOnUpgrade() = runBlocking {
         val prefs = Prefs()
+        prefs.values["config"] = "{\"version\":4,\"targets\":[\"app_start\",\"theme_import\",\"module_install\"]}"
         val repo = repository(prefs)
-        repo.set(CredentialKind.PIN, pin)
-        repo.updateConfig(SecurityConfig.create(AuthMethod.BIOMETRIC, allowCredentialFallback = true))
-        prefs.values["config"] = prefs.values.getValue("config").replace("\"version\":3", "\"version\":2")
+        repo.initialize()
+        assertFalse(repo.state.value.storageError)
+        assertTrue(repo.state.value.config.enabled)
+        assertEquals(setOf(SecurityTarget.MODULE_INSTALL), repo.state.value.config.protectedTargets)
+        assertFalse(prefs.values.getValue("config").contains("app_start"))
+        assertFalse(prefs.values.getValue("config").contains("theme_import"))
+    }
+
+    @Test fun versionThreeDropsRetiredOverridesAndKeepsFlashProtection() = runBlocking {
+        val prefs = Prefs()
+        prefs.values["config"] = """{"version":3,"default":"none","fallback":false,"targets":{"app_start":"biometric","theme_import":"none","module_flash":"biometric"}}"""
+
+        val repo = repository(prefs)
+        repo.initialize()
+
+        assertFalse(repo.state.value.storageError)
+        assertTrue(repo.state.value.config.enabled)
+        assertEquals(setOf(SecurityTarget.MODULE_FLASH), repo.state.value.config.protectedTargets)
         val restored = repository(prefs)
         restored.initialize()
         assertFalse(restored.state.value.storageError)
-        assertTrue(restored.state.value.config.allowCredentialFallback)
-        assertTrue(prefs.values.getValue("config").contains("\"version\":3"))
+        assertEquals(repo.state.value.config, restored.state.value.config)
     }
 
-    @Test fun failedPolicyMigrationDoesNotGrantAccessOrOverwriteTheOldPolicy() = runBlocking {
+    @Test fun emptyUpgradeLeavesTheSwitchOff() = runBlocking {
         val prefs = Prefs()
-        val raw = "{\"version\":2,\"default\":\"biometric\",\"fallback\":false," +
-            "\"targets\":{\"module_manage\":\"none\",\"settings\":\"biometric\"}}"
-        prefs.values["config"] = raw
-        prefs.canCommit = false
+        prefs.values["config"] = "{\"version\":4,\"targets\":[\"app_start\"]}"
         val repo = repository(prefs)
         repo.initialize()
+        assertFalse(repo.state.value.storageError)
+        assertFalse(repo.state.value.config.enabled)
+        assertTrue(repo.state.value.config.protectedTargets.isEmpty())
+    }
+
+    @Test fun malformedPoliciesFailClosedWithoutBeingOverwritten() = runBlocking {
+        listOf(
+            "{\"version\":\"2\",\"default\":\"none\",\"targets\":{}}",
+            "{\"version\":2,\"default\":\"unknown\",\"targets\":{}}",
+            "{\"version\":2,\"default\":\"password\",\"targets\":{}}",
+            "{\"version\":2,\"targets\":{}}",
+            "{\"version\":2,\"default\":\"none\",\"targets\":[]}",
+            "{\"version\":2,\"default\":\"none\",\"targets\":{\"unknown\":\"none\"}}",
+            "{\"version\":2,\"default\":\"none\",\"targets\":{\"module_install\":\"unknown\"}}",
+            "{\"version\":4,\"targets\":{}}",
+            "{\"version\":4,\"targets\":[\"unknown\"]}",
+            "{\"version\":5,\"targets\":[\"module_install\"]}",
+            "{\"version\":5,\"enabled\":true}",
+            "{\"version\":5,\"enabled\":true,\"targets\":[\"unknown\"]}",
+        ).forEach { raw ->
+            val prefs = Prefs().also { it.values["config"] = raw }
+            val repo = repository(prefs)
+            repo.initialize()
+            assertTrue(raw, repo.state.value.storageError)
+            assertFalse(repo.updateConfig(SecurityConfig.create()))
+            assertTrue(raw, prefs.values["config"] == raw)
+        }
+    }
+
+    @Test fun failedWritesNeverLookUnprotected() = runBlocking {
+        val prefs = Prefs()
+        val repo = repository(prefs)
+        repo.initialize()
+        prefs.canCommit = false
+        assertFalse(repo.updateConfig(SecurityConfig.create(enabled = true, protectedTargets = setOf(SecurityTarget.REBOOT))))
         assertTrue(repo.state.value.storageError)
-        assertFalse(repo.updateConfig(SecurityConfig.create()))
-        assertEquals(raw, prefs.values["config"])
+        assertFalse(repo.state.value.config.isProtected(SecurityTarget.REBOOT))
+
+        val legacy = Prefs()
+        legacy.values["config"] =
+            "{\"version\":2,\"default\":\"biometric\",\"fallback\":false,\"targets\":{}}"
+        legacy.canCommit = false
+        val migrating = repository(legacy)
+        migrating.initialize()
+        assertTrue(migrating.state.value.storageError)
+        assertTrue(legacy.values["config"]!!.contains("\"version\":2"))
+    }
+
+    @Test fun deviceWithoutAnyPromptDegradesToOff() = runBlocking {
+        val prefs = Prefs()
+        prefs.values["config"] = "{\"version\":5,\"enabled\":true,\"targets\":[\"module_install\",\"reboot\"]}"
+        val repo = repository(prefs, canAuthenticate = { false })
+        repo.initialize()
+        assertFalse(repo.state.value.storageError)
+        assertFalse(repo.state.value.config.enabled)
+        val restored = repository(prefs)
+        restored.initialize()
+        assertFalse(restored.state.value.config.enabled)
+    }
+
+    @Test fun retiredCredentialRecordsAreDropped() = runBlocking {
+        val prefs = Prefs()
+        prefs.values["config"] = "{\"version\":5,\"enabled\":true,\"targets\":[\"module_install\"]}"
+        prefs.values["pin_record"] = "retired"
+        prefs.values["pattern_record"] = "retired"
+        prefs.values["password_record"] = "retired"
+        val repo = repository(prefs)
+        repo.initialize()
+        assertFalse(repo.state.value.storageError)
+        assertTrue(repo.state.value.config.isProtected(SecurityTarget.MODULE_INSTALL))
+        assertFalse(prefs.values.containsKey("pin_record"))
+        assertFalse(prefs.values.containsKey("pattern_record"))
+        assertFalse(prefs.values.containsKey("password_record"))
     }
 }

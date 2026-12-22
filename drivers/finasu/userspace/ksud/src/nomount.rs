@@ -34,7 +34,8 @@ pub const BUFFER_SIZE: usize = PAGE_SIZE - PAYLOAD_HEADER_SIZE;
 
 const PAYLOAD_HEADER_SIZE: usize = 28;
 
-/// Oldest kernel API supported by the listing protocol.
+/// Oldest kernel API supported by the single-page listing protocol.
+/// v24 only adds an optional multipage envelope, so v23 drivers stay usable.
 pub const MIN_API_VERSION: u32 = 23;
 
 /// Base name of the module inside the embedded assets.

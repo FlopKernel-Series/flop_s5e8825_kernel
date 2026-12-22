@@ -33,6 +33,10 @@
     <string name="susfs_uname">伪装 uname</string>
     <string name="susfs_cmdline">伪装 cmdline / bootconfig</string>
     <string name="susfs_add_rule">添加法则</string>
+    <string name="susfs_app_path_add">添加应用魔法路径</string>
+    <string name="susfs_app_path_hint">隐藏应用的外部数据巢穴</string>
+    <string name="susfs_app_path_selected">已选定 %1$d 个应用</string>
+    <string name="susfs_app_path_scope">为每个应用铭刻 /sdcard 与 /data/media 下的 Android/data 路径。</string>
     <string name="susfs_batch_add">批量添加契约法则</string>
     <string name="susfs_batch_hint">每行输入一个绝对魔法路径；所有行校验通过后一次性铭刻。</string>
     <string name="susfs_batch_redirect_hint">每行输入一对“源魔法路径 -&gt; 目标魔法路径”，所有契约法则使用所选重定向范围。</string>

@@ -12,6 +12,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.dropUnlessResumed
 import kotlinx.coroutines.launch
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 
 @Composable
@@ -66,5 +68,9 @@ fun ExecuteModuleActionScreen(moduleId: String, fromShortcut: Boolean = false) {
         onClose = exitExecute,
     )
 
-    ExecuteModuleActionScreenMaterial(state, actions, snackbarHost)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        ExecuteModuleActionScreenCoui(state, actions, snackbarHost)
+    } else {
+        ExecuteModuleActionScreenMaterial(state, actions, snackbarHost)
+    }
 }

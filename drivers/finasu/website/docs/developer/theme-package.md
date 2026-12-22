@@ -116,6 +116,7 @@ AES 密钥由应用内固定字符串的 SHA-256 派生。它能阻止普通解�
   "colorStyle": "TONAL_SPOT",
   "colorContrast": "STANDARD",
   "homeLayoutStyle": "focus",
+  "uiStyle": "native",
   "statsTopLayout": "list",
   "isListWorkingCardModeHidden": false
 }
@@ -132,6 +133,7 @@ AES 密钥由应用内固定字符串的 SHA-256 派生。它能阻止普通解�
 | `colorStyle` | 9 个 UPPER_SNAKE 风格名 | 转为 `PaletteStyle` 名称 |
 | `colorContrast` | `STANDARD` / `MEDIUM` / `HIGH` | 0.0 / 0.5 / 1.0 对比度 |
 | `homeLayoutStyle` | `circle`、`kernelsu`、`focus`、`dashboard_ui`、`stats`，以及兼容 token `default`、`sign` | 后两者显示为 CircleUI |
+| `uiStyle` | `native` / `material` | `native` 使用 COUI 皮肤，`material` 使用 Material 皮肤；缺省或无法识别时使用管理器默认（Material） |
 | `statsTopLayout` | `list` / `grid` | Stats 顶部状态区形态 |
 | `isListWorkingCardModeHidden` | 布尔 | 隐藏 Circle / Stats 列表顶部状态卡的运行模式标签 |
 
@@ -155,7 +157,7 @@ FRUIT_SALAD MONOCHROME FIDELITY CONTENT
 
 :::: warning 缺失设置不总是“保留当前值”
 
-导入校验会为一组历史字段补入 FolkPatch 默认值，包括 `customColor=indigo`、`homeLayoutStyle=circle`、`statsTopLayout=list`、`nightModeFollowSys=true`、`useSystemDynamicColor=true`、`colorGenerationMode=classic`、`colorStandard=MD3_2021`、`colorStyle=TONAL_SPOT`、`colorContrast=STANDARD` 和 `isListWorkingCardModeHidden=false`。因此旧主题或纯配置主题可能被规范化到这些默认值。`appLanguage` 不在补默认列表内。
+导入校验会为一组历史字段补入默认值，包括 `customColor=indigo`、`homeLayoutStyle=circle`（CircleUI）、`statsTopLayout=list`、`nightModeFollowSys=true`、`useSystemDynamicColor=true`、`colorGenerationMode=classic`、`colorStandard=MD3_2021`、`colorStyle=TONAL_SPOT`、`colorContrast=STANDARD` 和 `isListWorkingCardModeHidden=false`。因此旧主题或纯配置主题可能被规范化到这些默认值。`appLanguage` 不在补默认列表内，`uiStyle` 也不补——缺少它时按管理器当前的默认皮肤处理。
 
 ::::
 

@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -52,6 +53,10 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.size.Scale
+import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.layout.CouiPageDefaults
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import kotlinx.coroutines.flow.distinctUntilChanged
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.material.folkPressScale
@@ -215,18 +220,11 @@ fun WallpaperCard(
             }
         }
     }
-    Card(
-        modifier = modifier
-            .folkPressScale(interactionSource)
-            .clickable(interactionSource = interactionSource, indication = null) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            },
-        shape = FolkShape.Corner24,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f),
-        ),
-    ) {
+    val onClickWithHaptic: () -> Unit = {
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onClick()
+    }
+    val content: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Image(
                 painter = painter,
@@ -243,6 +241,28 @@ fun WallpaperCard(
                 )
                 else -> Unit
             }
+        }
+    }
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        Box(
+            modifier = modifier
+                .clip(CouiPageDefaults.shape)
+                .couiButtonFeedback(interactionSource = interactionSource, enabled = true, list = false)
+                .clickable(interactionSource = interactionSource, indication = null, onClick = onClickWithHaptic),
+        ) {
+            content()
+        }
+    } else {
+        Card(
+            modifier = modifier
+                .folkPressScale(interactionSource)
+                .clickable(interactionSource = interactionSource, indication = null, onClick = onClickWithHaptic),
+            shape = FolkShape.Corner24,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f),
+            ),
+        ) {
+            content()
         }
     }
 }

@@ -27,7 +27,7 @@ class NativesAllowlistAccess(
 
     override suspend fun exportDocument(): Result<AllowlistDocument> = withContext(Dispatchers.IO) {
         backupResult {
-            val (apps, _) = repository.getAppList().getOrThrow()
+            val apps = repository.getAppList().getOrThrow().suApps
             val entries = apps
                 .filter { it.allowSu || it.hasCustomProfile }
                 .mapNotNull { app -> app.profile?.toDto(app.profileKey, app.packageName) }

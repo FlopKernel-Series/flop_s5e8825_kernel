@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -91,12 +92,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.LayoutVariant
 import me.weishu.kernelsu.data.modulestore.StoreModule
 import me.weishu.kernelsu.data.modulestore.StoreRepository
 import me.weishu.kernelsu.data.modulestore.StoreSourceKind
+import me.weishu.kernelsu.ui.LocalLayoutVariant
 import me.weishu.kernelsu.ui.component.dialog.ConfirmDialogHandle
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
-import me.weishu.kernelsu.ui.component.markdown.GithubMarkdown
+import me.weishu.kernelsu.ui.component.markdown.LazyDocumentColumn
 import me.weishu.kernelsu.ui.component.material.ExpressiveDialog
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
 import me.weishu.kernelsu.ui.component.material.ExpressiveTabRow
@@ -112,6 +115,7 @@ import me.weishu.kernelsu.ui.component.material.SegmentedTextField
 import me.weishu.kernelsu.ui.component.material.TonalCard
 import me.weishu.kernelsu.ui.component.material.TopBarBackButton
 import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
+import me.weishu.kernelsu.ui.component.material.rememberSearchAppBarScrollBehavior
 import me.weishu.kernelsu.ui.component.statustag.StatusTag
 import me.weishu.kernelsu.ui.theme.FolkShape
 import me.weishu.kernelsu.ui.theme.FolkType
@@ -130,7 +134,9 @@ fun ModuleRepoScreenMaterial(
     val listState = rememberLazyGridState()
     val searchListState = rememberLazyGridState()
     val pullToRefreshState = rememberPullToRefreshState()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val m3eLayout = LocalLayoutVariant.current == LayoutVariant.M3E
+    val topAppBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val searchBarScrollBehavior = rememberSearchAppBarScrollBehavior(topAppBarScrollBehavior)
     val snackbarHostState = remember { SnackbarHostState() }
 
     var pendingDownload by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -141,11 +147,15 @@ fun ModuleRepoScreenMaterial(
         topBar = {
             SearchAppBar(
                 snackbarHostState = snackbarHostState,
+                largeTitle = m3eLayout,
+                topSearch = !m3eLayout,
+                collapsibleSearch = m3eLayout,
+                searchPlaceholder = stringResource(R.string.module_search_hint),
                 title = { Text(text = stringResource(R.string.module_repos)) },
                 searchText = state.searchStatus.searchText,
                 onSearchTextChange = actions.onSearchTextChange,
                 onClearClick = actions.onClearSearch,
-                scrollBehavior = scrollBehavior,
+                scrollBehavior = if (m3eLayout) searchBarScrollBehavior else null,
                 navigationIcon = {
                     TopBarBackButton(onClick = actions.onBack)
                 },
@@ -267,9 +277,13 @@ fun ModuleRepoScreenMaterial(
                 StoreModuleGrid(
                     modules = state.modules,
                     listState = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    modifier = if (m3eLayout) {
+                        Modifier
+                            .fillMaxSize()
+                            .nestedScroll(searchBarScrollBehavior.nestedScrollConnection)
+                    } else {
+                        Modifier.fillMaxSize()
+                    },
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -800,7 +814,11 @@ private fun ReadmeTab(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     val layoutDirection = LocalLayoutDirection.current
-    LazyColumn(
+    LazyDocumentColumn(
+        content = description.takeUnless(String::isBlank),
+        baseUrl = null,
+        state = rememberLazyListState(),
+        isMarkdown = true,
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -811,23 +829,17 @@ private fun ReadmeTab(
             bottom = innerPadding.calculateBottomPadding(),
         ),
     ) {
-        item {
+        Box(
+            modifier = Modifier.fillParentMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
             if (description.isBlank()) {
-                Box(
-                    modifier = Modifier.fillParentMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.module_repo_empty),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                GithubMarkdown(
-                    content = description,
-                    isMarkdown = true,
-                    containerColor = MaterialTheme.colorScheme.surface,
+                Text(
+                    text = stringResource(R.string.module_repo_empty),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            } else {
+                LoadingIndicator()
             }
         }
     }
@@ -1030,7 +1042,7 @@ private fun InfoRow(
     )
 }
 
-private fun formatReleaseDate(timestamp: Double): String {
+internal fun formatReleaseDate(timestamp: Double): String {
     if (timestamp <= 0.0) return ""
     return runCatching {
         SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date((timestamp * 1000).toLong()))

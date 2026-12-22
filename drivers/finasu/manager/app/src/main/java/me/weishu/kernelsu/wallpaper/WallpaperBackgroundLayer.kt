@@ -9,12 +9,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
@@ -24,11 +26,29 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.theme.LocalThemePreview
 import me.weishu.kernelsu.ui.theme.isInDarkTheme
 import java.io.File
+
+internal val LocalCouiWallpaperBackdrop = staticCompositionLocalOf<CouiBackdrop?> { null }
+
+@Composable
+internal fun WithWallpaperBackground(content: @Composable () -> Unit) {
+    val backdrop = if (LocalUiSkin.current == UiSkin.COUI && LocalFolkWallpaperTokens.current != null) {
+        rememberCouiBackdrop()
+    } else {
+        null
+    }
+    WallpaperBackgroundLayer(if (backdrop == null) Modifier else Modifier.couiBackdrop(backdrop))
+    CompositionLocalProvider(LocalCouiWallpaperBackdrop provides backdrop, content = content)
+}
 
 /**
  * Paints the active wallpaper as the bottom-most layer, with an optional blur and black scrim.
@@ -45,6 +65,8 @@ fun WallpaperBackgroundLayer(modifier: Modifier = Modifier) {
     // The master switch gates every mode, video included: with it off nothing is painted, even if a
     // per-page image or a video is still remembered, matching the manager-wide background toggle.
     if (snapshot == null && !WallpaperConfig.enabled) return
+    val darkTheme = isInDarkTheme()
+    val previewDim = snapshot?.let { (preview?.dim ?: it.wallpaperDim).effectiveDim(darkTheme) }
     val media = me.weishu.kernelsu.media.VisualMediaConfig
     val video = previewVideo ?: if (preview == null) {
         media.file(androidx.compose.ui.platform.LocalContext.current, true)
@@ -52,18 +74,18 @@ fun WallpaperBackgroundLayer(modifier: Modifier = Modifier) {
         null
     }
     if ((previewVideo != null || preview == null && media.videoEnabled) && video != null) {
-        val dim = preview?.dim
+        val dim = previewDim
             ?: LocalWallpaperDim.current
-            ?: WallpaperConfig.effectiveDim(isInDarkTheme())
+            ?: WallpaperConfig.effectiveDim(darkTheme)
         VideoBackgroundLayer(video, dim, modifier)
         return
     }
     val uri = preview?.let { Uri.fromFile(it.file).toString() }
         ?: WallpaperConfig.pageUri(LocalWallpaperPage.current) ?: return
     val blurRadius = preview?.blur ?: WallpaperConfig.blur
-    val scrim = (preview?.dim
+    val scrim = (previewDim
         ?: LocalWallpaperDim.current
-        ?: WallpaperConfig.effectiveDim(isInDarkTheme())).coerceIn(0f, 1f)
+        ?: WallpaperConfig.effectiveDim(darkTheme)).coerceIn(0f, 1f)
     val path = remember(uri) { Uri.parse(uri).path }
     val file = remember(path) { path?.let { File(it) } }
     val animatedFile = file?.takeIf { isAnimatedImageFile(it) }

@@ -205,6 +205,7 @@ A regular module is usually a ZIP with a `module.prop`. `ksud` unpacks it into `
 │       ├── post-mount.sh
 │       ├── service.sh
 │       ├── boot-completed.sh
+│       ├── emulated-soft-reboot.sh
 │       ├── disable           # disable marker
 │       ├── remove            # pending-removal marker
 │       └── skip_mount        # skip-mount marker

@@ -9,12 +9,16 @@ fragment = "1.9.1"
 core-splashscreen = "1.2.0"
 kotlinx-coroutines = "1.11.0"
 navigationevent = "1.1.2"
-navigation3 = "1.1.7"
+navigation3 = "1.2.1"
 graphics-shapes = "1.1.0"
 commonmark = "0.30.0"
+syntaxmp = "0.3.0"
+jsoup = "1.24.1"
+androidsvg = "1.4"
+concurrent-futures = "1.3.0"
 webkit = "1.17.0"
 parcelablelist = "2.0.1"
-material3 = "1.5.0-alpha28"
+material3 = "1.5.0"
 materialKolor = "5.0.1"
 reorderable = "3.1.0"
 ndk = "29.0.14206865"
@@ -29,6 +33,7 @@ xz = "1.12"
 junit = "4.13.2"
 json = "20250517"
 liquid = "1.1.1"
+coui = "17.0.2-alpha2"
 coil = "2.7.0"
 androidx-test-runner = "1.7.0"
 androidx-test-ext-junit = "1.3.0"
@@ -55,6 +60,8 @@ androidx-compose-material-icons-extended = { group = "androidx.compose.material"
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
+androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+androidx-concurrent-futures = { module = "androidx.concurrent:concurrent-futures", version.ref = "concurrent-futures" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 
@@ -82,6 +89,9 @@ commonmark-ext-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables
 commonmark-ext-gfm-strikethrough = { module = "org.commonmark:commonmark-ext-gfm-strikethrough", version.ref = "commonmark" }
 commonmark-ext-autolink = { module = "org.commonmark:commonmark-ext-autolink", version.ref = "commonmark" }
 commonmark-ext-task-list-items = { module = "org.commonmark:commonmark-ext-task-list-items", version.ref = "commonmark" }
+syntaxmp-tokenizer = { module = "com.gallatinapps.syntaxmp:syntaxmp-tokenizer", version.ref = "syntaxmp" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+androidsvg = { module = "com.caverock:androidsvg-aar", version.ref = "androidsvg" }
 
 lsposed-cxx = { module = "org.lsposed.libcxx:libcxx", version.ref = "ndk" }
 
@@ -97,6 +107,8 @@ hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", vers
 
 material-kolor = { group = "com.materialkolor", name = "material-kolor", version.ref = "materialKolor" }
 liquid-android = { group = "io.github.fletchmckee.liquid", name = "liquid-android", version.ref = "liquid" }
+coui-material3 = { module = "com.github.itoseo.coui-kit:coui-material3", version.ref = "coui" }
+coui-icons = { module = "com.github.itoseo.coui-kit:coui-icons", version.ref = "coui" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 
 appiconloader = { module = "me.zhanghai.android.appiconloader:appiconloader", version.ref = "appiconloader" }

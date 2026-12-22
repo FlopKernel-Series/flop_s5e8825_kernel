@@ -870,6 +870,10 @@ fn install_module_to_system(zip: &str) -> Result<String> {
 
 pub fn install_module(zip: &str) -> Result<()> {
     ksucalls::ensure_uapi_version_matched()?;
+    ensure!(
+        !is_safe_mode(),
+        "Module installation is disabled in safe mode"
+    );
 
     let id = install_module_to_system(zip).inspect_err(|e| println!("- Error: {e}"))?;
     if let Err(e) = regenerate_preinit() {

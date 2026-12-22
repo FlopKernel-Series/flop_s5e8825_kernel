@@ -31,6 +31,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.bottombar.FloatingBarConfig
 import me.weishu.kernelsu.ui.component.bottombar.NavMode
 import me.weishu.kernelsu.ui.component.bottombar.NavModeConfig
@@ -72,9 +74,10 @@ private fun rememberNavBarForm(): NavBarForm {
     // the search in step when the bar is reconfigured.
     val navModeRevision by NavModeConfig.revision.collectAsState()
     val floatingBarRevision by FloatingBarConfig.revision.collectAsState()
-    return remember(navModeRevision, floatingBarRevision) {
-        val floating = NavModeConfig.mode == NavMode.Floating
-        NavBarForm(floating = floating, glass = floating && FloatingBarConfig.glass)
+    val coui = LocalUiSkin.current == UiSkin.COUI
+    return remember(navModeRevision, floatingBarRevision, coui) {
+        val floating = coui || NavModeConfig.mode == NavMode.Floating
+        NavBarForm(floating = floating, glass = !coui && floating && FloatingBarConfig.glass)
     }
 }
 

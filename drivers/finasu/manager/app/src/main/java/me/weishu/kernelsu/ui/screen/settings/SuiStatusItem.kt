@@ -17,8 +17,8 @@ import androidx.compose.ui.res.stringResource
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.SuiStatus
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
-import me.weishu.kernelsu.ui.component.material.SegmentedListItem
-import me.weishu.kernelsu.ui.component.material.SegmentedSwitchItem
+import me.weishu.kernelsu.ui.component.settings.SettingsItem
+import me.weishu.kernelsu.ui.component.settings.SettingsSwitch
 
 /**
  * Sui is a Zygisk module, so its switch stays disabled until ksud reports a usable provider.
@@ -53,7 +53,7 @@ internal fun SuiStatusItem(state: SettingsUiState, actions: SettingsScreenAction
     }
     val actionable = status != null && !state.suiReadError && !state.isSuiLoading && !state.isSuiWriting
 
-    SegmentedSwitchItem(
+    SettingsSwitch(
         icon = Icons.Filled.WaterDrop,
         title = stringResource(R.string.sui_title),
         summary = summary,
@@ -74,7 +74,7 @@ internal fun SuiStatusItem(state: SettingsUiState, actions: SettingsScreenAction
     )
 
     if (status != null && status.installed) {
-        SegmentedListItem(
+        SettingsItem(
             headlineContent = { Text(stringResource(R.string.sui_manage)) },
             supportingContent = { Text(stringResource(R.string.sui_manage_summary)) },
             leadingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
@@ -105,17 +105,17 @@ private fun SuiDiagnostics(
         status.payloadCurrent -> stringResource(R.string.sui_diag_payload_ok)
         else -> stringResource(R.string.sui_diag_payload_stale)
     }
-    SegmentedListItem(
+    SettingsItem(
         leadingContent = { Icon(Icons.Filled.Extension, null) },
         headlineContent = { Text(stringResource(R.string.sui_diag_injection)) },
         supportingContent = { Text(stringResource(zygiskStateRes(status))) },
     )
-    SegmentedListItem(
+    SettingsItem(
         leadingContent = { Icon(Icons.Filled.Download, null) },
         headlineContent = { Text(stringResource(R.string.sui_diag_payload)) },
         supportingContent = { Text("$payload · ${status.payloadVersion.ifBlank { DEFAULT_VERSION }}") },
     )
-    SegmentedListItem(
+    SettingsItem(
         leadingContent = { Icon(Icons.Filled.Memory, null) },
         headlineContent = { Text(stringResource(R.string.sui_diag_daemons)) },
         supportingContent = {
@@ -128,14 +128,14 @@ private fun SuiDiagnostics(
         },
     )
     if (status.conflicts.isNotEmpty()) {
-        SegmentedListItem(
+        SettingsItem(
             leadingContent = { Icon(Icons.Filled.Warning, null) },
             headlineContent = { Text(stringResource(R.string.sui_diag_conflicts)) },
             supportingContent = { Text(status.conflicts.joinToString()) },
         )
     }
     managementAvailable?.let { available ->
-        SegmentedListItem(
+        SettingsItem(
             leadingContent = { Icon(Icons.Filled.AdminPanelSettings, null) },
             headlineContent = { Text(stringResource(R.string.sui_diag_management)) },
             supportingContent = {
@@ -149,7 +149,7 @@ private fun SuiDiagnostics(
         )
     }
     if (!status.installed || !status.payloadCurrent) {
-        SegmentedListItem(
+        SettingsItem(
             leadingContent = { Icon(Icons.Filled.Build, null) },
             headlineContent = { Text(stringResource(R.string.sui_repair)) },
             supportingContent = { Text(stringResource(R.string.sui_repair_summary)) },

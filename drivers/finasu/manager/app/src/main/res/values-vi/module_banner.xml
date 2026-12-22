@@ -43,6 +43,8 @@
     <string name="module_banner_reset">Đặt lại</string>
 
     <string name="api_marketplace_title">Chợ API</string>
+    <string name="api_marketplace_search_hint">Tìm API</string>
+    <string name="api_marketplace_no_matches">Không có API phù hợp</string>
     <string name="api_marketplace_subtitle">API băng-rôn chia sẻ</string>
     <string name="api_marketplace_empty">Hiện chưa có gì</string>
     <string name="api_marketplace_error">Không tải được chợ</string>

@@ -6,6 +6,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 
@@ -96,11 +97,13 @@ object ThemeController {
 fun KernelSUTheme(
     appSettings: AppSettings = ThemeController.getAppSettings(),
     preview: ThemePreviewSnapshot? = null,
+    skin: String = UiSkin.MATERIAL,
     content: @Composable () -> Unit
 ) {
     MaterialKernelSUTheme(
         appSettings = appSettings,
         preview = preview,
+        skin = skin,
         content = content
     )
 }

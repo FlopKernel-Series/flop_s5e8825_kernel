@@ -42,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.scale
+import com.itos.coui.button.Button as CouiButton
+import com.itos.coui.button.CouiButtonDefaults
+import com.itos.coui.button.CouiButtonStyle
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -50,6 +53,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 
 // Above the long side of a phone panel: the old 1600/2048 pair decoded a wallpaper at half size.
 private const val MAX_CROP_SIDE = 2560
@@ -112,9 +117,11 @@ fun SurfaceCropDialog(
                     color = Color.White,
                     modifier = Modifier.align(Alignment.Center),
                 )
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.BottomCenter)) {
-                    Text(stringResource(android.R.string.cancel), color = Color.White)
-                }
+                CropActionButton(
+                    text = stringResource(android.R.string.cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
         }
     }
@@ -181,20 +188,57 @@ private fun SurfaceCropEditor(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onCancel, enabled = !saving) {
-                Text(stringResource(android.R.string.cancel), color = Color.White)
-            }
+            CropActionButton(
+                text = stringResource(android.R.string.cancel),
+                onClick = onCancel,
+                enabled = !saving,
+            )
             if (saving) CircularProgressIndicator()
             if (failed) {
                 Text(stringResource(R.string.wallpaper_save_failed), color = Color.White, modifier = Modifier.weight(1f))
             }
-            TextButton(
-                enabled = !saving,
+            CropActionButton(
+                text = stringResource(android.R.string.ok),
                 onClick = { onCropped(geometry.crop(zoom, offset.x, offset.y)) },
-            ) {
-                Text(stringResource(android.R.string.ok), color = Color.White)
-            }
+                enabled = !saving,
+                primary = true,
+            )
         }
+    }
+}
+
+@Composable
+private fun CropActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    primary: Boolean = false,
+) {
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        val colors = if (primary) {
+            CouiButtonDefaults.primaryColors().copy(
+                content = Color.White,
+                disabledContent = Color.White.copy(alpha = 0.38f),
+            )
+        } else {
+            CouiButtonDefaults.transparentColors().copy(
+                content = Color.White,
+                disabledContent = Color.White.copy(alpha = 0.38f),
+            )
+        }
+        CouiButton(
+            text = text,
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            style = if (primary) CouiButtonStyle.Primary else CouiButtonStyle.Transparent,
+            colors = colors,
+        )
+        return
+    }
+    TextButton(onClick = onClick, modifier = modifier, enabled = enabled) {
+        Text(text, color = Color.White)
     }
 }
 

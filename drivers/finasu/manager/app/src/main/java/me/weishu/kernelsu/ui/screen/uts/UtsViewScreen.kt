@@ -21,13 +21,11 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -47,11 +45,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.uts.UtsViewPhase
 import me.weishu.kernelsu.data.uts.UtsViewMode
 import me.weishu.kernelsu.data.uts.UtsViewStatus
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.kernel.BootSlotSource
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
+import me.weishu.kernelsu.ui.component.material.FolkAlertDialog
 import me.weishu.kernelsu.ui.component.material.SegmentedColumn
 import me.weishu.kernelsu.ui.component.material.SegmentedListItem
 import me.weishu.kernelsu.ui.component.material.SegmentedRadioItem
@@ -81,6 +82,12 @@ fun UtsViewScreen() {
     val viewModel = viewModel<UtsViewViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
+
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        UtsViewCoui(state = state, viewModel = viewModel)
+        return
+    }
+
     val snackbar = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -151,71 +158,51 @@ fun UtsViewScreen() {
 
     if (confirmDelete) {
         val susfsProvider = provider == "susfs"
-        AlertDialog(
+        FolkAlertDialog(
+            title = stringResource(
+                if (susfsProvider) R.string.uts_view_delete_uts_title else R.string.uts_view_delete_title,
+            ),
             onDismissRequest = { confirmDelete = false },
-            title = {
-                Text(stringResource(
-                    if (susfsProvider) R.string.uts_view_delete_uts_title else R.string.uts_view_delete_title,
-                ))
+            message = stringResource(
+                if (susfsProvider) R.string.uts_view_delete_uts_message else R.string.uts_view_delete_message,
+            ),
+            confirmText = stringResource(
+                if (susfsProvider) R.string.uts_view_delete_uts_settings else R.string.uts_view_delete,
+            ),
+            onConfirm = {
+                confirmDelete = false
+                viewModel.clear()
             },
-            text = {
-                Text(stringResource(
-                    if (susfsProvider) R.string.uts_view_delete_uts_message else R.string.uts_view_delete_message,
-                ))
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    viewModel.clear()
-                }) {
-                    Text(stringResource(
-                        if (susfsProvider) R.string.uts_view_delete_uts_settings else R.string.uts_view_delete,
-                    ))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+            destructive = true,
+            dismissText = stringResource(android.R.string.cancel),
         )
     }
 
     if (confirmTakeOver) {
-        AlertDialog(
+        FolkAlertDialog(
+            title = stringResource(R.string.uts_view_take_over_title),
             onDismissRequest = { confirmTakeOver = false },
-            title = { Text(stringResource(R.string.uts_view_take_over_title)) },
-            text = { Text(stringResource(R.string.uts_view_take_over_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmTakeOver = false
-                    viewModel.takeOver()
-                }) { Text(stringResource(R.string.uts_view_take_over)) }
+            message = stringResource(R.string.uts_view_take_over_message),
+            confirmText = stringResource(R.string.uts_view_take_over),
+            onConfirm = {
+                confirmTakeOver = false
+                viewModel.takeOver()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmTakeOver = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+            dismissText = stringResource(android.R.string.cancel),
         )
     }
 
     if (confirmGlobal) {
-        AlertDialog(
+        FolkAlertDialog(
+            title = stringResource(R.string.uts_view_global_confirm_title),
             onDismissRequest = { confirmGlobal = false },
-            title = { Text(stringResource(R.string.uts_view_global_confirm_title)) },
-            text = { Text(stringResource(R.string.uts_view_global_confirm_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmGlobal = false
-                    viewModel.setGlobalMode(true)
-                }) { Text(stringResource(R.string.uts_view_global_enable)) }
+            message = stringResource(R.string.uts_view_global_confirm_message),
+            confirmText = stringResource(R.string.uts_view_global_enable),
+            onConfirm = {
+                confirmGlobal = false
+                viewModel.setGlobalMode(true)
             },
-            dismissButton = {
-                TextButton(onClick = { confirmGlobal = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+            dismissText = stringResource(android.R.string.cancel),
         )
     }
 

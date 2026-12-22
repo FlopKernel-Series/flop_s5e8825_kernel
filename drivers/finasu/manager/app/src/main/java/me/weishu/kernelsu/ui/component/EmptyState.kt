@@ -21,7 +21,10 @@ fun EmptyState(
     icon: ImageVector,
     title: String,
     modifier: Modifier = Modifier,
+    summary: String? = null,
 ) {
+    val contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+
     Box(
         modifier = modifier.padding(32.dp),
         contentAlignment = Alignment.Center,
@@ -30,15 +33,25 @@ fun EmptyState(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(40.dp),
-                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(48.dp),
+                tint = contentColor,
             )
             Spacer(Modifier.height(12.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
+                color = contentColor,
                 textAlign = TextAlign.Center,
             )
+            summary?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

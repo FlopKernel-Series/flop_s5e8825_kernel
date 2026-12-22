@@ -31,7 +31,9 @@ import me.weishu.kernelsu.ui.component.dialog.rememberLoadingDialog
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.screen.flash.FlashIt
 import me.weishu.kernelsu.ui.util.LkmSelection
 import me.weishu.kernelsu.ui.util.getAvailablePartitions
@@ -396,5 +398,9 @@ fun InstallScreen() {
         },
     )
 
-    InstallScreenMaterial(state, actions, snackbarHost)
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        InstallScreenCoui(state, actions, snackbarHost)
+    } else {
+        InstallScreenMaterial(state, actions, snackbarHost)
+    }
 }

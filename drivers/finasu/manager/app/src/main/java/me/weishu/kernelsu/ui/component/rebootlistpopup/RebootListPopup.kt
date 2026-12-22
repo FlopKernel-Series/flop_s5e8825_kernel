@@ -3,15 +3,26 @@ package me.weishu.kernelsu.ui.component.rebootlistpopup
 import android.content.Context
 import android.os.PowerManager
 import androidx.annotation.StringRes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.itos.coui.menu.CouiMenuItem
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.security.SecurityTarget
+import me.weishu.kernelsu.ui.LocalUiSkin
+import me.weishu.kernelsu.ui.component.KsuIsValid
+import me.weishu.kernelsu.ui.component.coui.ManagerTopBarMenu
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.kernelsu.ui.component.security.LocalAppAuthenticator
 import me.weishu.kernelsu.ui.util.reboot
@@ -69,5 +80,35 @@ fun rememberRebootAction(): (String) -> Unit {
 
 @Composable
 fun RebootListPopup() {
-    RebootListPopupMaterial()
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        RebootListPopupCoui()
+    } else {
+        RebootListPopupMaterial()
+    }
+}
+
+@Composable
+private fun RebootListPopupCoui() {
+    var expanded by remember { mutableStateOf(false) }
+
+    KsuIsValid {
+        val onReboot = rememberRebootAction()
+
+        ManagerTopBarMenu(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            items = getRebootListOption().map { option ->
+                CouiMenuItem(value = option.reason, text = stringResource(option.labelRes))
+            },
+            onItemClick = { reason ->
+                expanded = false
+                onReboot(reason)
+            },
+        ) {
+            Icon(
+                imageVector = Icons.Filled.PowerSettingsNew,
+                contentDescription = stringResource(id = R.string.reboot),
+            )
+        }
+    }
 }

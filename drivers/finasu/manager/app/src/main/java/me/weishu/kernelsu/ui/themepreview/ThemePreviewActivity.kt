@@ -6,44 +6,45 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
-import me.weishu.kernelsu.data.security.AuthMethod
 import me.weishu.kernelsu.data.security.SecurityTarget
 import me.weishu.kernelsu.ui.LocalLayoutVariant
-import me.weishu.kernelsu.ui.LocalMainPagerState
-import me.weishu.kernelsu.ui.component.bottombar.BottomBar
+import me.weishu.kernelsu.ui.LocalUiSkin
+import me.weishu.kernelsu.ui.MainBackground
+import me.weishu.kernelsu.ui.MainNavigationPager
 import me.weishu.kernelsu.ui.component.bottombar.BottomBarDestination
+import me.weishu.kernelsu.ui.component.bottombar.LocalIsFloatingNavMode
 import me.weishu.kernelsu.ui.component.bottombar.NavigationBadgeState
-import me.weishu.kernelsu.ui.component.bottombar.rememberMainPagerState
+import me.weishu.kernelsu.ui.component.bottombar.useNavigationRail
 import me.weishu.kernelsu.ui.component.security.AppAuthenticator
 import me.weishu.kernelsu.ui.component.security.LocalAppAuthenticator
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.navigation3.rememberNavigator
+import me.weishu.kernelsu.ui.rememberConfiguredMainPagerState
 import me.weishu.kernelsu.ui.screen.home.HomePager
 import me.weishu.kernelsu.ui.screen.home.LocalHomeLayoutStyle
 import me.weishu.kernelsu.ui.screen.home.LocalSupportLinksCustom
@@ -64,11 +65,9 @@ import me.weishu.kernelsu.ui.theme.themePreviewSnapshot
 import me.weishu.kernelsu.ui.util.CapabilityState
 import me.weishu.kernelsu.ui.util.LocalCapabilityState
 import me.weishu.kernelsu.ui.util.RootShellStatus
-import me.weishu.kernelsu.wallpaper.LocalFolkWallpaperTokens
 import me.weishu.kernelsu.wallpaper.LocalWallpaperPage
 import me.weishu.kernelsu.wallpaper.ThemePart
 import me.weishu.kernelsu.wallpaper.ThemeSelection
-import me.weishu.kernelsu.wallpaper.WallpaperBackgroundLayer
 import org.json.JSONObject
 import java.io.File
 
@@ -92,20 +91,23 @@ class ThemePreviewActivity : ComponentActivity() {
         val parts = intent.getStringArrayListExtra("theme_parts").orEmpty()
             .mapNotNull { name -> ThemePart.entries.firstOrNull { it.name == name } }
             .toSet()
+        val skin = SettingsRepositoryImpl().uiSkin
         setContent {
             val loaded = remember(directory, parts) {
                 loadSnapshot(directory, ThemeSelection(parts))
             }
             val snapshot = loaded.getOrNull()
             if (snapshot == null) {
-                KernelSUTheme {
-                    Text(
-                        text = loaded.exceptionOrNull()?.message.orEmpty(),
-                        modifier = Modifier.padding(24.dp),
-                    )
+                CompositionLocalProvider(LocalUiSkin provides skin) {
+                    KernelSUTheme(skin = skin) {
+                        Text(
+                            text = loaded.exceptionOrNull()?.message.orEmpty(),
+                            modifier = Modifier.padding(24.dp),
+                        )
+                    }
                 }
             } else {
-                ThemePreviewContent(snapshot, onBack = ::finish)
+                ThemePreviewContent(snapshot, skin, onBack = ::finish)
             }
         }
     }
@@ -121,27 +123,22 @@ private fun loadSnapshot(directory: String?, selection: ThemeSelection): Result<
 }
 
 @Composable
-private fun ThemePreviewContent(snapshot: ThemePreviewSnapshot, onBack: () -> Unit) {
+internal fun ThemePreviewContent(snapshot: ThemePreviewSnapshot, skin: String, onBack: () -> Unit) {
     val repository = remember { SettingsRepositoryImpl() }
     val systemDensity = LocalDensity.current
     val density = remember(systemDensity) {
         Density(systemDensity.density * repository.pageScale, systemDensity.fontScale)
     }
-    val destinations = remember { BottomBarDestination.entries }
-    val pagerState = rememberPagerState(pageCount = { destinations.size })
-    val scope = rememberCoroutineScope()
-    val mainPagerState = rememberMainPagerState(pagerState, destinations, scope)
+    val useNavigationRail = useNavigationRail()
+    var wallpaperPage by remember { mutableIntStateOf(0) }
+    val mainPagerState = rememberConfiguredMainPagerState(useNavigationRail) { wallpaperPage = it }
     val navigator = rememberNavigator(Route.Main)
     val layout = remember(snapshot.homeLayout) {
         snapshot.homeLayout ?: repository.homeLayoutStyle
     }
 
-    LaunchedEffect(pagerState.currentPage) {
-        mainPagerState.syncPage()
-    }
-
     CompositionLocalProvider(
-        LocalWallpaperPage provides pagerState.currentPage,
+        LocalWallpaperPage provides wallpaperPage,
         LocalDensity provides density,
         LocalColorMode provides snapshot.appSettings.colorMode.value,
         LocalCapabilityState provides CapabilityState(
@@ -150,6 +147,7 @@ private fun ThemePreviewContent(snapshot: ThemePreviewSnapshot, onBack: () -> Un
             rootStatus = RootShellStatus.Ready,
         ),
         LocalLayoutVariant provides repository.layoutVariant,
+        LocalUiSkin provides skin,
         LocalEnableNavigationBadge provides repository.enableNavigationBadge,
         LocalModuleDescriptionMaxLines provides repository.moduleDescriptionMaxLines,
         LocalSupportLinksStyle provides repository.supportLinksStyle,
@@ -159,34 +157,24 @@ private fun ThemePreviewContent(snapshot: ThemePreviewSnapshot, onBack: () -> Un
             url = repository.supportLinksCustomUrl,
         ),
     ) {
-        KernelSUTheme(appSettings = snapshot.appSettings, preview = snapshot) {
+        KernelSUTheme(appSettings = snapshot.appSettings, preview = snapshot, skin = skin) {
             CompositionLocalProvider(
                 LocalThemePreview provides snapshot,
                 LocalThemePreviewBack provides onBack,
                 LocalHomeLayoutStyle provides layout,
-                LocalMainPagerState provides mainPagerState,
                 LocalNavigator provides navigator,
                 LocalAppAuthenticator provides PreviewAuthenticator,
             ) {
                 Box(Modifier.fillMaxSize()) {
-                    WallpaperBackgroundLayer()
-                    Scaffold(
-                        bottomBar = { BottomBar(NavigationBadgeState()) },
-                        containerColor = if (LocalFolkWallpaperTokens.current != null) {
-                            Color.Transparent
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainer
-                        },
-                    ) { innerPadding ->
-                        HorizontalPager(
-                            state = pagerState,
+                    MainBackground {
+                        MainNavigationPager(
+                            mainPagerState = mainPagerState,
+                            useNavigationRail = useNavigationRail,
+                            navigationBadge = NavigationBadgeState(),
                             beyondViewportPageCount = 1,
-                            userScrollEnabled = false,
-                        ) { page ->
-                            val current = page == pagerState.settledPage
-                            val bottomPadding = innerPadding.calculateBottomPadding()
+                        ) { destination, bottomPadding, current ->
                             Box(Modifier.fillMaxSize()) {
-                                when (destinations[page]) {
+                                when (destination) {
                                     BottomBarDestination.Home ->
                                         HomePager(navigator, bottomPadding, current)
                                     BottomBarDestination.Plugin ->
@@ -218,13 +206,18 @@ private fun PreviewTouchBlocker(onBack: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
+            .scrollable(
+                state = rememberScrollableState { it },
+                orientation = Orientation.Vertical,
+                enabled = LocalIsFloatingNavMode.current,
+            )
             .pointerInput(onBack, statusBarTop) {
                 val backWidth = 76.dp.toPx()
                 val backBottom = statusBarTop + 76.dp.toPx()
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val closesPreview = down.position.x <= backWidth && down.position.y <= backBottom
-                    down.consume()
+                    if (closesPreview) down.consume()
                     val up = waitForUpOrCancellation()
                     up?.consume()
                     if (closesPreview && up != null) onBack()
@@ -236,7 +229,7 @@ private fun PreviewTouchBlocker(onBack: () -> Unit) {
 private object PreviewAuthenticator : AppAuthenticator {
     override fun isProtected(target: SecurityTarget) = false
     override suspend fun require(target: SecurityTarget, fresh: Boolean) = false
-    override suspend fun changeDefault(method: AuthMethod) = false
+    override suspend fun setEnabled(enabled: Boolean) = false
     override suspend fun setTargetProtected(target: SecurityTarget, protected: Boolean) = false
     override fun invalidate() = Unit
 }

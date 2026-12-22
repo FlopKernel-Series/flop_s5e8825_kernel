@@ -43,6 +43,8 @@
     <string name="module_banner_reset">重設</string>
 
     <string name="api_marketplace_title">API 市集</string>
+    <string name="api_marketplace_search_hint">搜尋介面</string>
+    <string name="api_marketplace_no_matches">沒有符合的介面</string>
     <string name="api_marketplace_subtitle">共享的橫幅 API</string>
     <string name="api_marketplace_empty">暫時沒有可用的內容</string>
     <string name="api_marketplace_error">載入市集失敗</string>

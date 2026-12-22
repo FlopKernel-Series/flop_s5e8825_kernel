@@ -14,7 +14,7 @@ copyright:
 
 <Badge text="Settings entry 1/8" type="info" /> <Badge text="Updating is not flashing the kernel" type="warning" />
 
-General holds the options used for day-to-day maintenance that do not belong to appearance or to the Root runtime policy. It currently contains four features: check for updates, check for module updates, App Profile templates and the app language.
+General holds the options used for day-to-day maintenance that do not belong to appearance or to the Root runtime policy. It currently contains check for updates, check for patch updates, check for module updates, GitHub download acceleration, App Profile templates and the app language.
 
 ::: tip How to get there
 
@@ -37,6 +37,16 @@ The Manager APK only replaces the interface and the bundled resources. LKM, Buil
 See [Updating FinaSU](/en/guide/update/) for the complete steps.
 
 :::
+
+## Check for Patch Updates
+
+**Check for patch updates** decides whether the home screen offers a newer version of the bundled LKM.
+
+- The notice only applies to the LKM that ships with the APK: it appears when the running kernel version differs from the one in the Manager and the device is not in late-load mode.
+- Turning it off hides the notice on the home screen, but the driver install entry on the Install page keeps working, so you can still update by hand.
+- This is a different check from "Check for updates": this one updates the kernel-side LKM, the other only looks for a new Manager APK.
+
+Updating the LKM needs a reboot before Root runs on the new driver.
 
 ## Check for Module Updates
 
@@ -65,6 +75,44 @@ See [Updating FinaSU](/en/guide/update/) for the complete steps.
    After rebooting, check the module state, the SU logs and the related features. If a module prevents the device from booting, follow [Bootloop Rescue](/en/guide/rescue-bootloop/).
 
 ::::
+
+## GitHub Download Acceleration
+
+**GitHub download acceleration** sends the GitHub downloads the Manager starts through a public mirror, for networks where GitHub is slow or fails often. It is off by default.
+
+When it is on, four paths go through the mirror:
+
+| Path | What is accelerated |
+| --- | --- |
+| Module install and update | The module ZIP |
+| Plugin store | Plugin packages |
+| Theme store | Theme packages and preview images |
+| Online module repository | Repository index and metadata |
+
+:::: warning Manager updates are not covered
+
+The "update available" card hands the APK URL to the system browser, so the download never goes through the Manager and this switch does not affect it. When updating the Manager is slow, handle it in the browser or at your system proxy.
+
+::::
+
+:::: tip Only GitHub links are rewritten
+
+Only HTTPS links to `github.com` and `raw.githubusercontent.com` get the mirror prefix; every other host is left untouched. That means:
+
+- a self-hosted module source, or a theme store you already proxy yourself, still goes through your own proxy and is never wrapped twice;
+- endpoints such as `api.github.com` are not affected.
+
+::::
+
+:::: warning The public mirror is not your proxy
+
+Acceleration relies on a third-party public mirror, which can slow down, break or be temporarily unavailable, and it does not change your network in any other way. Turn it on only when downloads keep failing or are very slow, and keep it off when your own proxy is what should carry the traffic.
+
+::::
+
+- The switch only affects the downloads above that the Manager starts; it does not take over other apps' traffic and it is not a global VPN.
+- Module ZIPs and Manager APKs are still verified as before; acceleration does not change install or signature checks.
+- When the mirror is down the download simply fails; turn the switch off and retry to go straight to GitHub.
 
 ## App Profile Templates
 

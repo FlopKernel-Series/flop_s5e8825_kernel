@@ -47,9 +47,12 @@ flowchart LR
 | `android14-6.1` | Android 14，Linux 6.1 |
 | `android15-6.6` | Android 15，Linux 6.6 |
 | `android16-6.12` | Android 16，Linux 6.12 |
-| `android17-6.18` | Android 17，Linux 6.18 |
+| `android17-6.18-kg5` | Android 17，Linux 6.18，KMI generation 5 |
+| `android17-6.18-kg6` | Android 17，Linux 6.18，KMI generation 6 |
 
 ::::
+
+Android 17 的 6.18 在一个大版本内改过内核结构，所以按 KMI generation 分成两份构建；`ksud` 会从内核版本串里的 generation 自动选对应的那份，手动指定 KMI 时才需要写全 `-kgN` 后缀。
 
 这张表描述的是**当前仓库的构建资产**，不是对所有 Android 设备的永久承诺。设备仍可能使用厂商内核、不同符号导出、不同内核配置或修改过的版本字符串。
 

@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import me.weishu.kernelsu.ui.util.AppIconCache
 
 
-private data class IconKey(val uid: Int, val packageName: String, val sourceDir: String?)
+private data class IconKey(val uid: Int, val packageName: String, val sourceDir: String?, val sizePx: Int)
 
 @Composable
 fun AppIconImage(
@@ -38,25 +38,23 @@ fun AppIconImage(
     val context = LocalContext.current
     val targetSizePx = with(density) { 48.dp.roundToPx() }
 
-    val iconKey = IconKey(applicationInfo.uid, applicationInfo.packageName, applicationInfo.sourceDir)
+    val iconKey = IconKey(applicationInfo.uid, applicationInfo.packageName, applicationInfo.sourceDir, targetSizePx)
 
     Box(modifier = modifier) {
-        val initiallyCached = remember(iconKey) {
-            AppIconCache.getCached(applicationInfo, targetSizePx) != null
-        }
+        val cachedIcon = remember(iconKey) { AppIconCache.getCached(applicationInfo, targetSizePx) }
 
         var appBitmap by remember(iconKey) {
-            mutableStateOf(AppIconCache.getCached(applicationInfo, targetSizePx))
+            mutableStateOf(cachedIcon)
         }
 
-        if (!initiallyCached) {
+        if (cachedIcon == null) {
             LaunchedEffect(iconKey) {
                 appBitmap = AppIconCache.loadIcon(context, applicationInfo, targetSizePx)
             }
         }
 
         val icon = appBitmap
-        if (initiallyCached && icon != null) {
+        if (cachedIcon != null && icon != null) {
             val imageBitmap = remember(icon) { icon.asImageBitmap() }
             Image(
                 bitmap = imageBitmap,

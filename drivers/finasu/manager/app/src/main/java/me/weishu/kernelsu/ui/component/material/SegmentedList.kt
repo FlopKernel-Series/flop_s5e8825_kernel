@@ -141,7 +141,7 @@ private fun WallpaperGroupBackground(
 annotation class SegmentedColumnDsl
 
 @Composable
-private fun defaultSegmentedColors(): ListItemColors {
+internal fun defaultSegmentedColors(): ListItemColors {
     // In wallpaper mode each row carries the group material itself, so the list reads as one
     // translucent group instead of sitting on a solid surface.
     val material = LocalFolkWallpaperTokens.current?.group
@@ -781,6 +781,7 @@ fun SegmentedSliderItem(
                 } else {
                     Slider(
                         state = sliderState,
+                        onValueChange = { sliderState.value = it },
                         onValueChangeFinished = { onValueChangeFinished(sliderState.value) },
                         enabled = enabled,
                         modifier = Modifier.fillMaxWidth(),

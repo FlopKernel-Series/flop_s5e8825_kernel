@@ -98,6 +98,14 @@ The "Hook type" row in the home information card shows the ABI state reported by
 
 FinaSU will not patch the kernel, install a `.ko` or load an LKM for you. Loading the LKM and starting it at boot are the responsibility of the module or loader you choose.
 
+## App UID Detection Blocking
+
+**App UID detection blocking** (Protected apps) on the SUSFS page hands the selected app UIDs to the kernel filter, so priority-interface queries cannot detect those UIDs. It is unavailable when the current SUSFS implementation does not provide the command; a device with a saved list keeps the entry so the list can be cleared.
+
+- Apps sharing the same app ID, including other Android users, are affected together.
+- Clearing the selection clears the kernel filter list; **Stop managing** only stops sending the list and does not clear a filter that is already in effect.
+- The kernel accepting a list does not mean every app was verified, nor that the effect matches expectations. Reboot as needed and check the target apps yourself.
+
 ## Usage Boundaries
 
 - Do not load kernel modules from unknown sources. An LKM runs in kernel mode, and a wrong module can make the device unable to boot.

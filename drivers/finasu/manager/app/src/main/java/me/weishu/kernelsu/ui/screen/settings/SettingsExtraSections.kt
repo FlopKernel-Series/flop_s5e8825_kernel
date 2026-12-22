@@ -4,7 +4,6 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.LabelOff
 import androidx.compose.material.icons.automirrored.rounded.MenuOpen
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Apps
@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Pin
 import androidx.compose.material.icons.rounded.RoundedCorner
 import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.SwipeLeft
 import androidx.compose.material.icons.rounded.SwipeUp
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WbTwilight
@@ -42,23 +43,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.bottombar.BottomBarDestination
 import me.weishu.kernelsu.ui.component.bottombar.BottomBarIconConfig
+import me.weishu.kernelsu.ui.component.bottombar.CustomNavIcon
 import me.weishu.kernelsu.ui.component.bottombar.FloatingBarConfig
 import me.weishu.kernelsu.ui.component.bottombar.NavBarVisibilityConfig
 import me.weishu.kernelsu.ui.component.bottombar.NavIconAnimation
@@ -66,11 +69,11 @@ import me.weishu.kernelsu.ui.component.bottombar.NavIconAnimationConfig
 import me.weishu.kernelsu.ui.component.bottombar.NavMode
 import me.weishu.kernelsu.ui.component.bottombar.NavModeConfig
 import me.weishu.kernelsu.ui.component.material.FolkIconButton
-import me.weishu.kernelsu.ui.component.material.SegmentedColumn
-import me.weishu.kernelsu.ui.component.material.SegmentedDropdownItem
-import me.weishu.kernelsu.ui.component.material.SegmentedListItem
-import me.weishu.kernelsu.ui.component.material.SegmentedSliderItem
-import me.weishu.kernelsu.ui.component.material.SegmentedSwitchItem
+import me.weishu.kernelsu.ui.component.settings.SettingsColumn
+import me.weishu.kernelsu.ui.component.settings.SettingsDropdown
+import me.weishu.kernelsu.ui.component.settings.SettingsItem
+import me.weishu.kernelsu.ui.component.settings.SettingsSlider
+import me.weishu.kernelsu.ui.component.settings.SettingsSwitch
 import me.weishu.kernelsu.ui.component.material.SliderTrackConfig
 import me.weishu.kernelsu.ui.component.material.TonalCard
 
@@ -90,11 +93,11 @@ internal const val PAGE_SCALE_DISCRETE_STEPS = 14
  */
 @Composable
 fun NavigationSettingsSection(uiState: SettingsUiState, actions: SettingsScreenActions) {
-    SegmentedColumn(
+    SettingsColumn(
         modifier = SectionModifier,
         content = listOf(
             {
-                SegmentedSwitchItem(
+                SettingsSwitch(
                     icon = Icons.Rounded.Pin,
                     title = stringResource(id = R.string.settings_navigation_badge),
                     summary = stringResource(id = R.string.settings_navigation_badge_summary),
@@ -106,11 +109,11 @@ fun NavigationSettingsSection(uiState: SettingsUiState, actions: SettingsScreenA
     )
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        SegmentedColumn(
+        SettingsColumn(
             modifier = SectionModifier,
             content = listOf(
                 {
-                    SegmentedSwitchItem(
+                    SettingsSwitch(
                         icon = Icons.AutoMirrored.Rounded.MenuOpen,
                         title = stringResource(id = R.string.settings_enable_predictive_back),
                         summary = stringResource(id = R.string.settings_enable_predictive_back_summary),
@@ -130,6 +133,7 @@ fun NavigationSettingsSection(uiState: SettingsUiState, actions: SettingsScreenA
 @Composable
 private fun NavCustomIconsSection() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val resources = LocalResources.current
     val revision by BottomBarIconConfig.revision.collectAsState()
     val customEnabled = remember(revision) { BottomBarIconConfig.isEnabled }
@@ -138,20 +142,24 @@ private fun NavCustomIconsSection() {
         val destination = iconPickTarget
         iconPickTarget = null
         if (uri != null && destination != null) {
-            val saved = BottomBarIconConfig.saveCustomIcon(context, destination.name, uri)
-            Toast.makeText(
-                context,
-                resources.getString(if (saved) R.string.nav_icon_set else R.string.nav_icon_set_failed),
-                Toast.LENGTH_SHORT
-            ).show()
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    BottomBarIconConfig.saveCustomIcon(context, destination.name, uri)
+                }
+                Toast.makeText(
+                    context,
+                    resources.getString(if (saved) R.string.nav_icon_set else R.string.nav_icon_set_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 
-    SegmentedColumn(
+    SettingsColumn(
         modifier = SectionModifier,
         content = buildList<@Composable () -> Unit> {
             add {
-                SegmentedSwitchItem(
+                SettingsSwitch(
                     icon = Icons.Rounded.Apps,
                     title = stringResource(R.string.settings_nav_custom_icons),
                     summary = stringResource(R.string.settings_nav_custom_icons_summary),
@@ -187,13 +195,13 @@ private fun NavLayoutSection() {
         NavBarVisibilityConfig.hideable.associateWith { NavBarVisibilityConfig.isVisible(it) }
     }
 
-    SegmentedColumn(
+    SettingsColumn(
         modifier = SectionModifier,
         title = stringResource(R.string.settings_nav_layout_title),
         content = buildList<@Composable () -> Unit> {
             NavBarVisibilityConfig.hideable.forEach { destination ->
                 add {
-                    SegmentedSwitchItem(
+                    SettingsSwitch(
                         icon = destination.iconNotSelected,
                         title = stringResource(
                             when (destination) {
@@ -215,6 +223,9 @@ private fun NavLayoutSection() {
 private fun NavModeSection() {
     val navModeRevision by NavModeConfig.revision.collectAsState()
     val navMode = remember(navModeRevision) { NavModeConfig.mode }
+    val pageSwipe = remember(navModeRevision) { NavModeConfig.pageSwipe }
+    val hideLabels = remember(navModeRevision) { NavModeConfig.hideLabels }
+    val coui = LocalUiSkin.current == UiSkin.COUI
     val floatingRevision by FloatingBarConfig.revision.collectAsState()
     val floatingStyle = remember(floatingRevision) { FloatingBarConfig.style }
     val floatingCompact = remember(floatingRevision) { FloatingBarConfig.compact }
@@ -248,21 +259,43 @@ private fun NavModeSection() {
         stringResource(R.string.settings_floating_bar_style_drawer),
     )
 
-    SegmentedColumn(
+    SettingsColumn(
         modifier = SectionModifier,
         content = buildList<@Composable () -> Unit> {
             add {
-                SegmentedDropdownItem(
-                    icon = Icons.Rounded.SpaceDashboard,
-                    title = stringResource(R.string.settings_nav_mode),
-                    summary = stringResource(R.string.settings_nav_mode_summary),
-                    items = navModeLabels,
-                    selectedIndex = navModes.indexOf(navMode).coerceAtLeast(0),
-                    onItemSelected = { NavModeConfig.mode = navModes[it] },
+                SettingsSwitch(
+                    icon = Icons.Rounded.SwipeLeft,
+                    title = stringResource(R.string.settings_swipe_switch_pages),
+                    summary = stringResource(R.string.settings_swipe_switch_pages_summary),
+                    checked = pageSwipe,
+                    onCheckedChange = { NavModeConfig.pageSwipe = it },
                 )
             }
+            if (!coui) {
+                add {
+                    SettingsDropdown(
+                        icon = Icons.Rounded.SpaceDashboard,
+                        title = stringResource(R.string.settings_nav_mode),
+                        summary = stringResource(R.string.settings_nav_mode_summary),
+                        items = navModeLabels,
+                        selectedIndex = navModes.indexOf(navMode).coerceAtLeast(0),
+                        onItemSelected = { NavModeConfig.mode = navModes[it] },
+                    )
+                }
+            }
+            if (coui || navMode == NavMode.Auto || navMode == NavMode.Bottom) {
+                add {
+                    SettingsSwitch(
+                        icon = Icons.AutoMirrored.Rounded.LabelOff,
+                        title = stringResource(R.string.settings_nav_hide_labels),
+                        summary = stringResource(R.string.settings_nav_hide_labels_summary),
+                        checked = hideLabels,
+                        onCheckedChange = { NavModeConfig.hideLabels = it },
+                    )
+                }
+            }
             add {
-                SegmentedDropdownItem(
+                SettingsDropdown(
                     icon = Icons.Rounded.Animation,
                     title = stringResource(R.string.settings_nav_icon_animation),
                     summary = stringResource(R.string.settings_nav_icon_animation_summary),
@@ -271,95 +304,97 @@ private fun NavModeSection() {
                     onItemSelected = { NavIconAnimationConfig.animation = iconAnimations[it] },
                 )
             }
-            if (navMode == NavMode.Floating) {
-                add {
-                    SegmentedDropdownItem(
-                        icon = Icons.Rounded.Style,
-                        title = stringResource(R.string.settings_floating_bar_style),
-                        items = styleLabels,
-                        selectedIndex = styles.indexOf(floatingStyle).coerceAtLeast(0),
-                        onItemSelected = { FloatingBarConfig.style = styles[it] },
-                    )
+            if (coui || navMode == NavMode.Floating) {
+                if (!coui) {
+                    add {
+                        SettingsDropdown(
+                            icon = Icons.Rounded.Style,
+                            title = stringResource(R.string.settings_floating_bar_style),
+                            items = styleLabels,
+                            selectedIndex = styles.indexOf(floatingStyle).coerceAtLeast(0),
+                            onItemSelected = { FloatingBarConfig.style = styles[it] },
+                        )
+                    }
+                    add {
+                        SettingsSwitch(
+                            icon = Icons.Rounded.BlurOn,
+                            title = stringResource(R.string.settings_floating_bar_glass),
+                            summary = stringResource(R.string.settings_floating_bar_glass_summary),
+                            checked = floatingGlass,
+                            onCheckedChange = { FloatingBarConfig.glass = it },
+                        )
+                    }
+                    if (floatingGlass) {
+                        add {
+                            SettingsSlider(
+                                icon = Icons.Rounded.BlurCircular,
+                                title = stringResource(R.string.settings_navbar_glass_blur_strength),
+                                value = glassBlurStrength,
+                                valueRange = 0f..1f,
+                                valueText = toPercent,
+                                onValueChangeFinished = { FloatingBarConfig.glassBlurStrength = it },
+                            )
+                        }
+                        add {
+                            SettingsSlider(
+                                icon = Icons.Rounded.Opacity,
+                                title = stringResource(R.string.settings_navbar_glass_transparency),
+                                value = glassTransparency,
+                                valueRange = 0f..1f,
+                                valueText = toPercent,
+                                onValueChangeFinished = { FloatingBarConfig.glassTransparency = it },
+                            )
+                        }
+                        add {
+                            SettingsSlider(
+                                icon = Icons.Rounded.Brightness7,
+                                title = stringResource(R.string.settings_navbar_glass_highlight_strength),
+                                value = glassHighlightStrength,
+                                valueRange = 0f..1f,
+                                valueText = toPercent,
+                                onValueChangeFinished = { FloatingBarConfig.glassHighlightStrength = it },
+                            )
+                        }
+                        add {
+                            SettingsSwitch(
+                                icon = Icons.Rounded.FlashOn,
+                                title = stringResource(R.string.settings_navbar_glass_specular),
+                                summary = stringResource(R.string.settings_navbar_glass_specular_summary),
+                                checked = glassSpecular,
+                                onCheckedChange = { FloatingBarConfig.glassSpecular = it },
+                            )
+                        }
+                        add {
+                            SettingsSwitch(
+                                icon = Icons.Rounded.WbTwilight,
+                                title = stringResource(R.string.settings_navbar_glass_inner_glow),
+                                summary = stringResource(R.string.settings_navbar_glass_inner_glow_summary),
+                                checked = glassInnerGlow,
+                                onCheckedChange = { FloatingBarConfig.glassInnerGlow = it },
+                            )
+                        }
+                        add {
+                            SettingsSwitch(
+                                icon = Icons.Rounded.BorderOuter,
+                                title = stringResource(R.string.settings_navbar_glass_border),
+                                summary = stringResource(R.string.settings_navbar_glass_border_summary),
+                                checked = glassBorder,
+                                onCheckedChange = { FloatingBarConfig.glassBorder = it },
+                            )
+                        }
+                    } else {
+                        add {
+                            SettingsSwitch(
+                                icon = Icons.Rounded.RoundedCorner,
+                                title = stringResource(R.string.settings_floating_bar_compact),
+                                checked = floatingCompact,
+                                onCheckedChange = { FloatingBarConfig.compact = it },
+                            )
+                        }
+                    }
                 }
                 add {
-                    SegmentedSwitchItem(
-                        icon = Icons.Rounded.BlurOn,
-                        title = stringResource(R.string.settings_floating_bar_glass),
-                        summary = stringResource(R.string.settings_floating_bar_glass_summary),
-                        checked = floatingGlass,
-                        onCheckedChange = { FloatingBarConfig.glass = it },
-                    )
-                }
-                if (floatingGlass) {
-                    add {
-                        SegmentedSliderItem(
-                            icon = Icons.Rounded.BlurCircular,
-                            title = stringResource(R.string.settings_navbar_glass_blur_strength),
-                            value = glassBlurStrength,
-                            valueRange = 0f..1f,
-                            valueText = toPercent,
-                            onValueChangeFinished = { FloatingBarConfig.glassBlurStrength = it },
-                        )
-                    }
-                    add {
-                        SegmentedSliderItem(
-                            icon = Icons.Rounded.Opacity,
-                            title = stringResource(R.string.settings_navbar_glass_transparency),
-                            value = glassTransparency,
-                            valueRange = 0f..1f,
-                            valueText = toPercent,
-                            onValueChangeFinished = { FloatingBarConfig.glassTransparency = it },
-                        )
-                    }
-                    add {
-                        SegmentedSliderItem(
-                            icon = Icons.Rounded.Brightness7,
-                            title = stringResource(R.string.settings_navbar_glass_highlight_strength),
-                            value = glassHighlightStrength,
-                            valueRange = 0f..1f,
-                            valueText = toPercent,
-                            onValueChangeFinished = { FloatingBarConfig.glassHighlightStrength = it },
-                        )
-                    }
-                    add {
-                        SegmentedSwitchItem(
-                            icon = Icons.Rounded.FlashOn,
-                            title = stringResource(R.string.settings_navbar_glass_specular),
-                            summary = stringResource(R.string.settings_navbar_glass_specular_summary),
-                            checked = glassSpecular,
-                            onCheckedChange = { FloatingBarConfig.glassSpecular = it },
-                        )
-                    }
-                    add {
-                        SegmentedSwitchItem(
-                            icon = Icons.Rounded.WbTwilight,
-                            title = stringResource(R.string.settings_navbar_glass_inner_glow),
-                            summary = stringResource(R.string.settings_navbar_glass_inner_glow_summary),
-                            checked = glassInnerGlow,
-                            onCheckedChange = { FloatingBarConfig.glassInnerGlow = it },
-                        )
-                    }
-                    add {
-                        SegmentedSwitchItem(
-                            icon = Icons.Rounded.BorderOuter,
-                            title = stringResource(R.string.settings_navbar_glass_border),
-                            summary = stringResource(R.string.settings_navbar_glass_border_summary),
-                            checked = glassBorder,
-                            onCheckedChange = { FloatingBarConfig.glassBorder = it },
-                        )
-                    }
-                } else {
-                    add {
-                        SegmentedSwitchItem(
-                            icon = Icons.Rounded.RoundedCorner,
-                            title = stringResource(R.string.settings_floating_bar_compact),
-                            checked = floatingCompact,
-                            onCheckedChange = { FloatingBarConfig.compact = it },
-                        )
-                    }
-                }
-                add {
-                    SegmentedSwitchItem(
+                    SettingsSwitch(
                         icon = Icons.Rounded.VisibilityOff,
                         title = stringResource(R.string.settings_floating_auto_hide),
                         summary = stringResource(R.string.settings_floating_auto_hide_summary),
@@ -368,7 +403,7 @@ private fun NavModeSection() {
                     )
                 }
                 add {
-                    SegmentedSwitchItem(
+                    SettingsSwitch(
                         icon = Icons.Rounded.SwipeUp,
                         title = stringResource(R.string.settings_floating_swipe_hide),
                         summary = stringResource(R.string.settings_floating_swipe_hide_summary),
@@ -391,15 +426,7 @@ private fun NavIconItemRow(
     val uri = remember(revision, destination.name) {
         BottomBarIconConfig.getCustomIconUri(destination.name)
     }
-    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uri) {
-        value = if (uri != null) {
-            withContext(Dispatchers.IO) { BottomBarIconConfig.loadIconBitmap(uri) }
-        } else {
-            null
-        }
-    }
-
-    SegmentedListItem(
+    SettingsItem(
         onClick = onPick,
         headlineContent = { Text(stringResource(destination.label)) },
         supportingContent = {
@@ -410,15 +437,7 @@ private fun NavIconItemRow(
             )
         },
         leadingContent = {
-            val loaded = bitmap
-            if (loaded != null) {
-                Image(
-                    bitmap = loaded.asImageBitmap(),
-                    contentDescription = null,
-                    modifier = Modifier.size(36.dp),
-                    contentScale = ContentScale.Fit,
-                )
-            } else {
+            if (!CustomNavIcon(uri, revision, Modifier.size(36.dp))) {
                 Icon(
                     imageVector = destination.iconSelected,
                     contentDescription = null,
@@ -447,6 +466,11 @@ private fun NavIconItemRow(
  */
 @Composable
 fun DisplayDensitySection(uiState: SettingsUiState, actions: SettingsScreenActions) {
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        DisplayDensitySectionCoui(uiState, actions)
+        return
+    }
+
     TonalCard(modifier = SectionModifier) {
         val sliderState = rememberSliderState(
             value = uiState.pageScale,
@@ -489,6 +513,7 @@ fun DisplayDensitySection(uiState: SettingsUiState, actions: SettingsScreenActio
 
             Slider(
                 state = sliderState,
+                onValueChange = { sliderState.value = it },
                 onValueChangeFinished = { actions.onSetPageScale(sliderState.value) },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -537,10 +562,43 @@ fun DisplayDensitySection(uiState: SettingsUiState, actions: SettingsScreenActio
 
             Slider(
                 state = sliderState,
+                onValueChange = { sliderState.value = it },
                 onValueChangeFinished = {
                     actions.onSetModuleDescriptionMaxLines(sliderState.value.roundToInt())
                 },
                 modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun DisplayDensitySectionCoui(uiState: SettingsUiState, actions: SettingsScreenActions) {
+    val unitLines = stringResource(R.string.unit_lines)
+
+    SettingsColumn(modifier = SectionModifier) {
+        item {
+            SettingsSlider(
+                icon = Icons.Rounded.AspectRatio,
+                title = stringResource(R.string.settings_page_scale),
+                summary = stringResource(R.string.settings_page_scale_summary),
+                value = uiState.pageScale,
+                valueRange = PAGE_SCALE_MIN..PAGE_SCALE_MAX,
+                valueText = { "${(it * 100).toInt()}%" },
+                discreteSteps = if (SliderTrackConfig.isDiscrete) PAGE_SCALE_DISCRETE_STEPS else 0,
+                onValueChangeFinished = { actions.onSetPageScale(it) },
+            )
+        }
+        item {
+            SettingsSlider(
+                icon = Icons.Rounded.Description,
+                title = stringResource(R.string.settings_module_description_max_lines),
+                summary = stringResource(R.string.settings_module_description_max_lines_summary),
+                value = uiState.moduleDescriptionMaxLines.toFloat(),
+                valueRange = 1f..5f,
+                valueText = { "${it.roundToInt()} $unitLines" },
+                discreteSteps = 3,
+                onValueChangeFinished = { actions.onSetModuleDescriptionMaxLines(it.roundToInt()) },
             )
         }
     }

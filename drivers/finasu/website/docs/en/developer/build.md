@@ -217,7 +217,8 @@ android14-5.15
 android14-6.1
 android15-6.6
 android16-6.12
-android17-6.18
+android17-6.18-kg5
+android17-6.18-kg6
 ```
 
 Current CI Manager targets include `ksud` builds for `arm64-v8a`, `x86_64` and `riscv64`. Sui and FolkZygisk have no `riscv64` payload; the current KernelSU/NoMount module release matrix targets aarch64 and x86_64.

@@ -36,6 +36,8 @@ import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.FolkMountMode
 import me.weishu.kernelsu.data.model.NomountDriverState
 import me.weishu.kernelsu.data.model.NomountStatus
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.folkMountWarningText
 import me.weishu.kernelsu.ui.component.dialog.ConfirmResult
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
@@ -64,13 +66,19 @@ fun NomountScreen() {
     val viewModel = viewModel<NomountViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
-    val scrollBehavior = TopAppBarDefaults
-        .exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose { }
     }
+
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        NomountCoui(state = state, viewModel = viewModel)
+        return
+    }
+
+    val scrollBehavior = TopAppBarDefaults
+        .exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     ExpressiveScaffold(
         topBar = {
@@ -323,7 +331,7 @@ private fun VisibilitySection(state: NomountUiState, viewModel: NomountViewModel
                     Text(stringResource(R.string.nomount_clear_exclusions_summary))
                 },
                 leadingContent = { Icon(Icons.Filled.DeleteSweep, null) },
-                enabled = ready && status?.uids?.isNotEmpty() == true,
+                enabled = ready && status.uids.isNotEmpty(),
                 onClick = viewModel::clearExclusions,
             )
         }
@@ -334,8 +342,7 @@ private fun VisibilitySection(state: NomountUiState, viewModel: NomountViewModel
                     Text(stringResource(R.string.nomount_clear_everything_summary))
                 },
                 leadingContent = { Icon(Icons.Filled.DeleteSweep, null) },
-                enabled = ready &&
-                    ((status?.rulesApplied ?: 0) > 0 || status?.uids?.isNotEmpty() == true),
+                enabled = ready && (status.rulesApplied > 0 || status.uids.isNotEmpty()),
                 onClick = viewModel::clearEverything,
             )
         }

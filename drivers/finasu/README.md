@@ -119,8 +119,8 @@ See [AGENTS.md](./AGENTS.md) for the per-component build and check commands.
 
 ## License
 
-- Files under the `kernel` directory are [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
-- All other parts are [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html).
+- Files under the `kernel` and `uapi` directories are [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html). The `uapi` headers additionally carry the [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html), so userspace programs may include them.
+- All other parts except the `kernel` and `uapi` directories are [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html).
 
 ## Community
 

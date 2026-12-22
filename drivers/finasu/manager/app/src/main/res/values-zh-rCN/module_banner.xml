@@ -43,6 +43,8 @@
     <string name="module_banner_reset">重置</string>
 
     <string name="api_marketplace_title">API 市场</string>
+    <string name="api_marketplace_search_hint">搜索接口</string>
+    <string name="api_marketplace_no_matches">没有匹配的接口</string>
     <string name="api_marketplace_subtitle">共享的横幅 API</string>
     <string name="api_marketplace_empty">暂时没有可用的内容</string>
     <string name="api_marketplace_error">加载市场失败</string>

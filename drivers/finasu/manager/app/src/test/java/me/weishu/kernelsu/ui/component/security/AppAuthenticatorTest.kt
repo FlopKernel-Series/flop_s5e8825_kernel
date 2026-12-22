@@ -4,15 +4,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
-import me.weishu.kernelsu.data.security.AuthMethod
-import me.weishu.kernelsu.data.security.CredentialKind
-import me.weishu.kernelsu.data.security.CredentialResult
-import me.weishu.kernelsu.data.security.CredentialStatus
 import me.weishu.kernelsu.data.security.SecurityConfig
 import me.weishu.kernelsu.data.security.SecurityRepository
 import me.weishu.kernelsu.data.security.SecurityState
 import me.weishu.kernelsu.data.security.SecurityTarget
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppAuthenticatorTest {
@@ -23,34 +21,39 @@ class AppAuthenticatorTest {
             state.value = state.value.copy(config = config, revision = state.value.revision + 1)
             return true
         }
-        override suspend fun verify(kind: CredentialKind, secret: CharArray) = CredentialResult.Success
-        override suspend fun set(kind: CredentialKind, secret: CharArray) = CredentialResult.Success
-        override suspend fun change(kind: CredentialKind, oldSecret: CharArray, newSecret: CharArray) =
-            CredentialResult.Success
-        override suspend fun clear(kind: CredentialKind, secret: CharArray) = CredentialResult.Success
     }
 
     private fun repository(
-        config: SecurityConfig = SecurityConfig.create(AuthMethod.PIN),
-        pinStatus: CredentialStatus = CredentialStatus.READY,
-    ) = Repository(SecurityState(loaded = true, config = config, pinStatus = pinStatus))
+        config: SecurityConfig = SecurityConfig.create(
+            enabled = true,
+            protectedTargets = setOf(SecurityTarget.MODULE_INSTALL, SecurityTarget.REBOOT),
+        ),
+    ) = Repository(SecurityState(loaded = true, config = config))
+
+    private fun authenticator(
+        repo: Repository,
+        now: () -> Long = { 0L },
+        foreground: () -> Boolean = { true },
+        canAuthenticate: () -> Boolean = { true },
+        authenticate: suspend () -> Boolean,
+    ) = AppAuthenticatorImpl(repo, now, foreground, canAuthenticate, authenticate)
 
     @Test fun cacheIsTargetScopedExpiresAndFreshIgnoresIt() = runBlocking {
         var now = 0L
         var calls = 0
-        val auth = AppAuthenticatorImpl(repository(), { now }, { true }) { _, _ -> calls++; true }
-        assertTrue(auth.require(SecurityTarget.APP_START))
-        assertTrue(auth.require(SecurityTarget.APP_START))
-        assertEquals(1, calls)
+        val auth = authenticator(repository(), { now }) { calls++; true }
         assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
+        assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
+        assertEquals(1, calls)
+        assertTrue(auth.require(SecurityTarget.REBOOT))
         assertEquals(2, calls)
-        assertTrue(auth.require(SecurityTarget.APP_START, fresh = true))
+        assertTrue(auth.require(SecurityTarget.MODULE_INSTALL, fresh = true))
         assertEquals(3, calls)
         now = 30_000L
-        assertTrue(auth.require(SecurityTarget.APP_START))
+        assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
         assertEquals(4, calls)
         auth.invalidate()
-        assertTrue(auth.require(SecurityTarget.APP_START))
+        assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
         assertEquals(5, calls)
     }
 
@@ -58,63 +61,69 @@ class AppAuthenticatorTest {
         val repo = repository()
         var foreground = true
         var accepted = false
-        val auth = AppAuthenticatorImpl(repo, { 0 }, { foreground }) { _, _ -> accepted }
-        assertFalse(auth.require(SecurityTarget.APP_START))
+        val auth = authenticator(repo, foreground = { foreground }) { accepted }
+        assertFalse(auth.require(SecurityTarget.MODULE_INSTALL))
         accepted = true
-        assertTrue(auth.require(SecurityTarget.APP_START))
+        assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
         foreground = false
-        assertFalse(auth.require(SecurityTarget.APP_START, fresh = true))
+        assertFalse(auth.require(SecurityTarget.MODULE_INSTALL, fresh = true))
         foreground = true
         repo.state.value = repo.state.value.copy(storageError = true, revision = 1)
-        assertFalse(auth.require(SecurityTarget.APP_START, fresh = true))
-        assertTrue(auth.isProtected(SecurityTarget.APP_START))
+        assertFalse(auth.require(SecurityTarget.MODULE_INSTALL, fresh = true))
+        assertTrue(auth.isProtected(SecurityTarget.MODULE_INSTALL))
     }
 
     @Test fun invalidationDuringPromptRejectsSuccess() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val answer = CompletableDeferred<Boolean>()
-        val auth = AppAuthenticatorImpl(repository(), { 0 }, { true }) { _, _ ->
+        val auth = authenticator(repository()) {
             started.complete(Unit)
             answer.await()
         }
-        val pending = async { auth.require(SecurityTarget.APP_START) }
+        val pending = async { auth.require(SecurityTarget.MODULE_INSTALL) }
         started.await()
         auth.invalidate()
         answer.complete(true)
         assertFalse(pending.await())
     }
 
-    @Test fun policyChangeAndTargetSwitchesNeverPrompt() = runBlocking {
-        val repo = repository()
+    @Test fun theMasterSwitchOffMakesEveryTargetFree() = runBlocking {
+        val repo = repository(
+            SecurityConfig.create(
+                enabled = false,
+                protectedTargets = setOf(SecurityTarget.MODULE_INSTALL, SecurityTarget.REBOOT),
+            ),
+        )
+        val auth = authenticator(repo) { error("Switch is off") }
+        assertEquals(2, repo.state.value.config.protectedTargets.size)
+        SecurityTarget.entries.forEach {
+            assertFalse(auth.isProtected(it))
+            assertTrue(auth.require(it, fresh = true))
+        }
+    }
+
+    @Test fun targetSwitchesPersistWithoutPrompting() = runBlocking {
+        val repo = repository(SecurityConfig.create(enabled = true))
         var calls = 0
-        val auth = AppAuthenticatorImpl(repo, { 0 }, { true }) { _, _ -> calls++; true }
-        assertTrue(auth.require(SecurityTarget.THEME_IMPORT))
-        assertEquals(1, calls)
-        assertTrue(auth.changeDefault(AuthMethod.BIOMETRIC))
-        assertEquals(AuthMethod.BIOMETRIC, repo.state.value.config.defaultMethod)
+        val auth = authenticator(repo) { calls++; true }
         assertTrue(auth.setTargetProtected(SecurityTarget.MODULE_INSTALL, true))
-        assertEquals(AuthMethod.BIOMETRIC, repo.state.value.config.methodFor(SecurityTarget.MODULE_INSTALL))
+        assertTrue(repo.state.value.config.isProtected(SecurityTarget.MODULE_INSTALL))
         assertTrue(auth.setTargetProtected(SecurityTarget.MODULE_INSTALL, false))
-        assertEquals(AuthMethod.NONE, repo.state.value.config.methodFor(SecurityTarget.MODULE_INSTALL))
-        assertTrue(auth.changeDefault(AuthMethod.NONE))
-        assertEquals(AuthMethod.NONE, repo.state.value.config.defaultMethod)
-        assertEquals(1, calls)
+        assertFalse(repo.state.value.config.isProtected(SecurityTarget.MODULE_INSTALL))
+        assertEquals(0, calls)
     }
 
-    @Test fun targetSwitchNeedsAGlobalMethodAndACredential() = runBlocking {
-        val none = repository(SecurityConfig.create())
-        val auth = AppAuthenticatorImpl(none, { 0 }, { true }) { _, _ -> true }
+    @Test fun targetSwitchRequiresAnAnswerablePrompt() = runBlocking {
+        val repo = repository(SecurityConfig.create(enabled = true))
+        val auth = authenticator(repo, canAuthenticate = { false }) { error("Unexpected prompt") }
         assertFalse(auth.setTargetProtected(SecurityTarget.MODULE_INSTALL, true))
-        assertTrue(auth.setTargetProtected(SecurityTarget.MODULE_INSTALL, false))
-        val noPin = repository(SecurityConfig.create(AuthMethod.PIN), CredentialStatus.ABSENT)
-        val missing = AppAuthenticatorImpl(noPin, { 0 }, { true }) { _, _ -> true }
-        assertFalse(missing.setTargetProtected(SecurityTarget.MODULE_INSTALL, true))
+        assertFalse(repo.state.value.config.isProtected(SecurityTarget.MODULE_INSTALL))
     }
 
-    @Test fun targetSwitchInvalidatesCachedAuthorizationAndFollowsTheDefault() = runBlocking {
+    @Test fun targetSwitchInvalidatesCachedAuthorization() = runBlocking {
         val repo = repository()
         var calls = 0
-        val auth = AppAuthenticatorImpl(repo, { 0 }, { true }) { _, _ -> calls++; true }
+        val auth = authenticator(repo) { calls++; true }
         assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
         assertTrue(auth.setTargetProtected(SecurityTarget.MODULE_INSTALL, false))
         assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
@@ -122,78 +131,87 @@ class AppAuthenticatorTest {
         assertTrue(auth.setTargetProtected(SecurityTarget.MODULE_INSTALL, true))
         assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
         assertEquals(2, calls)
-        assertTrue(auth.changeDefault(AuthMethod.BIOMETRIC))
-        assertEquals(AuthMethod.BIOMETRIC, repo.state.value.config.methodFor(SecurityTarget.MODULE_INSTALL))
-        assertFalse(repo.state.value.config.targetOverrides.containsKey(SecurityTarget.MODULE_INSTALL))
+    }
+
+    @Test fun theMasterSwitchPersistsAndDropsGrants() = runBlocking {
+        var calls = 0
+        val repo = repository()
+        val auth = authenticator(repo) { calls++; true }
+        assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
+        assertTrue(auth.setEnabled(false))
+        assertFalse(repo.state.value.config.enabled)
+        assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
+        assertEquals(1, calls)
+        assertTrue(auth.setEnabled(true))
+        assertTrue(repo.state.value.config.enabled)
+        assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
+        assertEquals(2, calls)
+        assertEquals(
+            setOf(SecurityTarget.MODULE_INSTALL, SecurityTarget.REBOOT),
+            repo.state.value.config.protectedTargets,
+        )
+    }
+
+    @Test fun enablingTheMasterSwitchNeedsAnAnswerablePrompt() = runBlocking {
+        for (foreground in listOf(true, false)) {
+            val repo = repository(SecurityConfig.create())
+            val auth = authenticator(repo, foreground = { foreground }, canAuthenticate = { false }) {
+                error("Unexpected prompt")
+            }
+            assertFalse(auth.setEnabled(true))
+            assertFalse(repo.state.value.config.enabled)
+        }
     }
 
     @Test fun unavailableSessionRejectsPolicyChanges() = runBlocking {
         val repo = repository()
         var foreground = false
-        val auth = AppAuthenticatorImpl(repo, { 0 }, { foreground }) { _, _ -> error("Unexpected prompt") }
-        assertFalse(auth.changeDefault(AuthMethod.NONE))
-        assertFalse(auth.setTargetProtected(SecurityTarget.APP_START, false))
+        val auth = authenticator(repo, foreground = { foreground }) { error("Unexpected prompt") }
+        assertFalse(auth.setTargetProtected(SecurityTarget.MODULE_INSTALL, false))
+        assertFalse(auth.setEnabled(false))
         foreground = true
         repo.state.value = repo.state.value.copy(storageError = true)
-        assertFalse(auth.changeDefault(AuthMethod.NONE))
-        assertFalse(auth.setTargetProtected(SecurityTarget.APP_START, false))
-        assertEquals(AuthMethod.PIN, repo.state.value.config.defaultMethod)
+        assertFalse(auth.setTargetProtected(SecurityTarget.MODULE_INSTALL, false))
+        assertTrue(repo.state.value.config.isProtected(SecurityTarget.MODULE_INSTALL))
     }
 
-    @Test fun missingOrUnprovedCredentialsPreserveThePolicy() = runBlocking {
-        val repo = repository(SecurityConfig.create())
-        val auth = AppAuthenticatorImpl(repo, { 0 }, { true }, { false }) { _, _ -> false }
-        assertFalse(auth.changeDefault(AuthMethod.BIOMETRIC))
-        assertEquals(AuthMethod.NONE, repo.state.value.config.defaultMethod)
-        val noPin = repository(SecurityConfig.create(), CredentialStatus.ABSENT)
-        val missing = AppAuthenticatorImpl(noPin, { 0 }, { true }) { _, _ -> true }
-        assertFalse(missing.changeDefault(AuthMethod.PIN))
-        assertEquals(AuthMethod.NONE, noPin.state.value.config.defaultMethod)
+    @Test fun unprotectedTargetsNeverPrompt() = runBlocking {
+        val auth = authenticator(repository(SecurityConfig.create(enabled = true))) { error("NONE must not prompt") }
+        assertTrue(auth.require(SecurityTarget.MODULE_INSTALL, fresh = true))
+        assertFalse(auth.isProtected(SecurityTarget.MODULE_INSTALL))
     }
 
     @Test fun concurrentRequestsAreSerializedAndCancelledPromptIsNotCached() = runBlocking {
         val firstStarted = CompletableDeferred<Unit>()
         val firstAnswer = CompletableDeferred<Boolean>()
         var calls = 0
-        val auth = AppAuthenticatorImpl(repository(), { 0 }, { true }) { _, _ ->
+        val auth = authenticator(repository()) {
             calls++
             if (calls == 1) {
                 firstStarted.complete(Unit)
                 firstAnswer.await()
             } else true
         }
-        val first = async { auth.require(SecurityTarget.APP_START) }
+        val first = async { auth.require(SecurityTarget.MODULE_INSTALL) }
         firstStarted.await()
-        val second = async { auth.require(SecurityTarget.MODULE_INSTALL) }
+        val second = async { auth.require(SecurityTarget.REBOOT) }
         first.cancel()
         first.join()
         assertTrue(second.await())
         assertEquals(2, calls)
-        assertTrue(auth.require(SecurityTarget.APP_START))
+        assertTrue(auth.require(SecurityTarget.MODULE_INSTALL))
         assertEquals(3, calls)
     }
 
-    @Test fun startupFreshRequestNeverReusesAnEarlierGrant() = runBlocking {
+    @Test fun freshRequestsNeverReuseAnEarlierGrant() = runBlocking {
         var calls = 0
         var accepted = true
-        val auth = AppAuthenticatorImpl(repository(), { 0 }, { true }) { _, _ -> calls++; accepted }
-        assertTrue(auth.require(SecurityTarget.APP_START, fresh = true))
+        val auth = authenticator(repository()) { calls++; accepted }
+        assertTrue(auth.require(SecurityTarget.MODULE_INSTALL, fresh = true))
         accepted = false
-        assertFalse(auth.require(SecurityTarget.APP_START, fresh = true))
+        assertFalse(auth.require(SecurityTarget.MODULE_INSTALL, fresh = true))
         assertEquals(2, calls)
-        assertFalse(auth.require(SecurityTarget.APP_START))
+        assertFalse(auth.require(SecurityTarget.MODULE_INSTALL))
         assertEquals(3, calls)
-    }
-
-    @Test fun startupWithNoneStillFailsClosedWhenUnavailable() = runBlocking {
-        val repo = repository(SecurityConfig.create())
-        var foreground = true
-        val auth = AppAuthenticatorImpl(repo, { 0 }, { foreground }) { _, _ -> error("NONE must not prompt") }
-        assertTrue(auth.require(SecurityTarget.APP_START, fresh = true))
-        foreground = false
-        assertFalse(auth.require(SecurityTarget.APP_START, fresh = true))
-        foreground = true
-        repo.state.value = repo.state.value.copy(storageError = true)
-        assertFalse(auth.require(SecurityTarget.APP_START, fresh = true))
     }
 }

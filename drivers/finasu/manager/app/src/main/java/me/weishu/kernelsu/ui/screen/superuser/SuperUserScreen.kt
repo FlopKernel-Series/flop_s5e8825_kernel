@@ -12,6 +12,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import me.weishu.kernelsu.data.model.UiSkin
+import me.weishu.kernelsu.ui.LocalUiSkin
 import me.weishu.kernelsu.ui.component.SearchStatus
 import me.weishu.kernelsu.ui.navigation3.Navigator
 import me.weishu.kernelsu.ui.navigation3.Route
@@ -75,9 +77,17 @@ fun SuperUserPager(
         )
     }
 
-    SuperUserPagerMaterial(
-        uiState = uiState,
-        actions = actions,
-        bottomInnerPadding = bottomInnerPadding,
-    )
+    if (LocalUiSkin.current == UiSkin.COUI) {
+        SuperUserPagerCoui(
+            uiState = uiState,
+            actions = actions,
+            bottomInnerPadding = bottomInnerPadding,
+        )
+    } else {
+        SuperUserPagerMaterial(
+            uiState = uiState,
+            actions = actions,
+            bottomInnerPadding = bottomInnerPadding,
+        )
+    }
 }

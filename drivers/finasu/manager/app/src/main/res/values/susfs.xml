@@ -42,6 +42,10 @@
     <string name="susfs_uname">Spoof uname</string>
     <string name="susfs_cmdline">Spoof cmdline / bootconfig</string>
     <string name="susfs_add_rule">Add rule</string>
+    <string name="susfs_app_path_add">Add app paths</string>
+    <string name="susfs_app_path_hint">Hide the external data directories</string>
+    <string name="susfs_app_path_selected">%1$d apps selected</string>
+    <string name="susfs_app_path_scope">Adds the /sdcard and /data/media paths under Android/data for each selected app.</string>
     <string name="susfs_batch_add">Add multiple rules</string>
     <string name="susfs_batch_hint">Enter one absolute path per line. The files are saved together after every line passes validation.</string>
     <string name="susfs_batch_redirect_hint">Enter one source -&gt; destination pair per line. Every pair uses the selected redirect scope.</string>

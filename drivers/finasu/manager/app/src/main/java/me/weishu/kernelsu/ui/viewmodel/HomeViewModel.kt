@@ -2,6 +2,8 @@ package me.weishu.kernelsu.ui.viewmodel
 
 import me.weishu.kernelsu.ui.screen.builtinzygisk.FolkZygiskStore
 import me.weishu.kernelsu.ui.screen.builtinzygisk.Phase
+import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.system.Os
 import androidx.lifecycle.ViewModel
@@ -24,6 +26,8 @@ import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.HomeMetrics
 import me.weishu.kernelsu.data.MetricsHistory
 import me.weishu.kernelsu.data.SystemMetricsCollector
+import me.weishu.kernelsu.data.repository.KEY_CHECK_PATCH_UPDATE
+import me.weishu.kernelsu.data.repository.SETTINGS_PREFS
 import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.getKernelVersion
@@ -47,6 +51,12 @@ class HomeViewModel(
 
     private val _uiState = MutableStateFlow(buildState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    private val prefs = ksuApp.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
+    private val patchUpdateListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == KEY_CHECK_PATCH_UPDATE) {
+            _uiState.update { it.copy(checkPatchUpdate = settingsRepo.checkPatchUpdate) }
+        }
+    }
 
     /**
      * The home screen must follow the same capability snapshot as the layout and navigation, so a
@@ -64,6 +74,8 @@ class HomeViewModel(
     private var mountToken = 0L
 
     init {
+        prefs.registerOnSharedPreferenceChangeListener(patchUpdateListener)
+        _uiState.update { it.copy(checkPatchUpdate = settingsRepo.checkPatchUpdate) }
         viewModelScope.launch {
             FolkZygiskStore.state.collect { snapshot ->
                 val panel = snapshot.panel
@@ -85,19 +97,6 @@ class HomeViewModel(
                 if (status == RootShellStatus.Ready) {
                     refreshSusfs()
                     refreshMount()
-                    // Self-check of the Sui management channel; the settings entry repeats it.
-                    android.util.Log.i("SuiManagement", "self-check starting")
-                    val suiProbe = kotlinx.coroutines.withTimeoutOrNull(3_000) {
-                        settingsRepo.suiProbeManagement()
-                    }
-                    android.util.Log.i(
-                        "SuiManagement",
-                        suiProbe?.getOrElse { "unavailable: ${it.message}" } ?: "timed out",
-                    )
-                    android.util.Log.i(
-                        "SuiManagement",
-                        "launchable apps: ${settingsRepo.suiLaunchableAppCount().getOrNull() ?: -1}",
-                    )
                     // Verification hook: `settings put global fina_sui_fake_request 1` replays a prompt.
                     val fake = android.provider.Settings.Global.getInt(
                         ksuApp.contentResolver,
@@ -167,6 +166,10 @@ class HomeViewModel(
     }.flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(METRICS_STOP_TIMEOUT_MS), HomeMetrics())
 
+    override fun onCleared() {
+        prefs.unregisterOnSharedPreferenceChangeListener(patchUpdateListener)
+    }
+
     fun refresh() {
         refreshSusfs()
         refreshMount()
@@ -184,6 +187,7 @@ class HomeViewModel(
                     susfs = it.susfs,
                     zygiskProvider = it.zygiskProvider,
                     mount = it.mount,
+                    checkPatchUpdate = it.checkPatchUpdate,
                     isRootAvailable = capability.rootStatus == RootShellStatus.Ready,
                     rootStatus = capability.rootStatus,
                 )

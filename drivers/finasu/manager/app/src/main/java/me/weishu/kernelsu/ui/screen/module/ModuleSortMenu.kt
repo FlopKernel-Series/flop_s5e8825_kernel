@@ -136,7 +136,7 @@ private fun CheckableItem(
     )
 }
 
-private fun ModuleSortGroup.titleRes(): Int = when (this) {
+internal fun ModuleSortGroup.titleRes(): Int = when (this) {
     ModuleSortGroup.MetaModule -> AppR.string.module_sort_group_metamodule
     ModuleSortGroup.Zygisk -> AppR.string.module_sort_kind_zygisk
     ModuleSortGroup.LSPosed -> AppR.string.module_sort_kind_lsposed

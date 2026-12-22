@@ -77,7 +77,7 @@ fun SettingPagerMaterial(
     val snackBarHost = remember { SnackbarHostState() }
     val showUninstallDialog = rememberSaveable { mutableStateOf(false) }
     var showBottomSheet by remember { mutableStateOf(false) }
-    var showProfileEditor by remember { mutableStateOf(false) }
+    val showProfileEditor = remember { mutableStateOf(false) }
     val showDisclaimerDialog = rememberSaveable { mutableStateOf(false) }
     val showDeveloperInfo = rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -106,9 +106,10 @@ fun SettingPagerMaterial(
         onDismissRequest = { showUninstallDialog.value = false }
     )
 
-    if (showProfileEditor) {
-        ProfileEditSheet(onDismiss = { showProfileEditor = false })
-    }
+    ProfileEditSheet(
+        visible = showProfileEditor,
+        onDismiss = { showProfileEditor.value = false },
+    )
 
     ExpressiveScaffold(
         topBar = {
@@ -174,7 +175,7 @@ fun SettingPagerMaterial(
                 deviceName = remember { resolveDeviceName() },
                 avatarUri = ProfileConfig.avatarUri,
                 avatarOpacity = ProfileConfig.avatarOpacity,
-                onAvatarClick = { showProfileEditor = true },
+                onAvatarClick = { showProfileEditor.value = true },
             )
 
             val entries = SettingsCategory.entries.map { category ->

@@ -36,29 +36,21 @@ class TemplateViewModel(
 
         val result = repo.getTemplates(sync)
 
-        withContext(Dispatchers.Main) {
-            result.onSuccess { templates ->
+        result.onSuccess { templates ->
+            val sorted = withContext(Dispatchers.Default) {
                 val comparator = compareBy(TemplateInfo::local).reversed().then(
                     compareBy(
                         Collator.getInstance(Locale.getDefault()), TemplateInfo::id
                     )
                 )
-                val sorted = templates.sortedWith(comparator)
-
-                _uiState.update {
-                    it.copy(
-                        templates = templates,
-                        templateList = sorted,
-                        isRefreshing = false
-                    )
-                }
-            }.onFailure { e ->
-                _uiState.update {
-                    it.copy(
-                        isRefreshing = false,
-                        error = e
-                    )
-                }
+                templates.sortedWith(comparator)
+            }
+            _uiState.update {
+                it.copy(templates = templates, templateList = sorted, isRefreshing = false)
+            }
+        }.onFailure { e ->
+            _uiState.update {
+                it.copy(isRefreshing = false, error = e)
             }
         }
     }

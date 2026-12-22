@@ -8,72 +8,57 @@ import org.junit.Test
 
 class SecurityConfigTest {
     @Test
-    fun missingOverrideInheritsButExplicitNoneDoesNot() {
-        val config = SecurityConfig.create(AuthMethod.PIN, mapOf(SecurityTarget.THEME_IMPORT to AuthMethod.NONE))
-        assertEquals(AuthMethod.PIN, config.methodFor(SecurityTarget.APP_START))
-        assertEquals(AuthMethod.NONE, config.methodFor(SecurityTarget.THEME_IMPORT))
+    fun absentTargetsAreNotProtected() {
+        val config = SecurityConfig.create()
+        assertFalse(config.enabled)
+        SecurityTarget.entries.forEach { assertFalse(config.isProtected(it)) }
     }
 
     @Test
-    fun clearingCredentialKeepsBiometricAndExplicitNone() {
+    fun theMasterSwitchGatesEveryTarget() {
         val config = SecurityConfig.create(
-            AuthMethod.PIN,
-            mapOf(
-                SecurityTarget.APP_START to AuthMethod.BIOMETRIC,
-                SecurityTarget.MODULE_INSTALL to AuthMethod.PATTERN,
-                SecurityTarget.THEME_IMPORT to AuthMethod.NONE,
-            ),
-            allowCredentialFallback = true,
-        ).withoutCredentials()
-        assertEquals(AuthMethod.NONE, config.defaultMethod)
-        assertEquals(AuthMethod.BIOMETRIC, config.methodFor(SecurityTarget.APP_START))
-        assertEquals(AuthMethod.NONE, config.methodFor(SecurityTarget.MODULE_INSTALL))
-        assertFalse(config.allowCredentialFallback)
+            enabled = false,
+            protectedTargets = setOf(SecurityTarget.MODULE_INSTALL),
+        )
+        assertFalse(config.isProtected(SecurityTarget.MODULE_INSTALL))
+        val enabled = config.withEnabled(true)
+        assertTrue(enabled.isProtected(SecurityTarget.MODULE_INSTALL))
+        assertFalse(enabled.isProtected(SecurityTarget.REBOOT))
+        assertFalse(enabled.withEnabled(false).isProtected(SecurityTarget.MODULE_INSTALL))
     }
 
     @Test
-    fun targetedMethodsAreDistinctFromInheritedOnes() {
-        val config = SecurityConfig.create(AuthMethod.PATTERN, mapOf(SecurityTarget.MODULE_INSTALL to AuthMethod.PIN))
-        assertEquals(listOf(AuthMethod.PATTERN, AuthMethod.PIN), config.methods().distinct())
+    fun listedTargetsDoNotProtectUnlistedOnes() {
+        val config = SecurityConfig.create(enabled = true, protectedTargets = setOf(SecurityTarget.REBOOT))
+        assertTrue(config.isProtected(SecurityTarget.REBOOT))
+        assertFalse(config.isProtected(SecurityTarget.MODULE_FLASH))
     }
 
     @Test
-    fun configurationDefensivelyCopiesOverrides() {
-        val source = mutableMapOf(SecurityTarget.APP_START to AuthMethod.PIN)
-        val config = SecurityConfig.create(targetOverrides = source)
+    fun targetsCanBeProtectedAndReleasedWithoutTouchingTheSwitch() {
+        val config = SecurityConfig.create(enabled = true)
+        val extended = config.withTarget(SecurityTarget.MODULE_DISABLE, true)
+        assertTrue(extended.enabled)
+        assertTrue(extended.isProtected(SecurityTarget.MODULE_DISABLE))
+        val reduced = extended.withTarget(SecurityTarget.MODULE_DISABLE, false)
+        assertTrue(reduced.enabled)
+        assertFalse(reduced.isProtected(SecurityTarget.MODULE_DISABLE))
+    }
+
+    @Test
+    fun configurationDefensivelyCopiesTargets() {
+        val source = mutableSetOf(SecurityTarget.MODULE_INSTALL)
+        val config = SecurityConfig.create(enabled = true, protectedTargets = source)
         source.clear()
-        assertEquals(AuthMethod.PIN, config.methodFor(SecurityTarget.APP_START))
+        assertTrue(config.isProtected(SecurityTarget.MODULE_INSTALL))
     }
 
     @Test
-    fun keysAreStableAndRetiredNamesDegradeToNone() {
+    fun targetKeysAreStable() {
         assertEquals(SecurityTarget.entries.size, SecurityTarget.entries.map { it.key }.toSet().size)
         assertNull(SecurityTarget.fromKey("unknown"))
-        assertNull(AuthMethod.fromKey("unknown"))
-        assertEquals(AuthMethod.PIN, AuthMethod.fromKey("pin"))
-        assertEquals(AuthMethod.NONE, AuthMethod.fromStoredKey("password"))
-        assertNull(AuthMethod.fromStoredKey("bogus"))
-        assertEquals(CredentialKind.PIN, AuthMethod.PIN.credential)
-        assertEquals(CredentialKind.PATTERN, AuthMethod.PATTERN.credential)
-        assertNull(AuthMethod.BIOMETRIC.credential)
-    }
-
-    @Test
-    fun missingBiometricDegradesBothDefaultAndOverrides() {
-        val config = SecurityConfig.create(
-            AuthMethod.BIOMETRIC,
-            mapOf(
-                SecurityTarget.MODULE_INSTALL to AuthMethod.BIOMETRIC,
-                SecurityTarget.THEME_IMPORT to AuthMethod.PIN,
-            ),
-            allowCredentialFallback = true,
-        )
-        assertTrue(config.usesBiometric())
-        val degraded = config.withoutBiometric()
-        assertEquals(AuthMethod.NONE, degraded.defaultMethod)
-        assertEquals(AuthMethod.NONE, degraded.methodFor(SecurityTarget.MODULE_INSTALL))
-        assertEquals(AuthMethod.PIN, degraded.methodFor(SecurityTarget.THEME_IMPORT))
-        assertTrue(degraded.allowCredentialFallback)
-        assertFalse(degraded.usesBiometric())
+        assertNull(SecurityTarget.fromKey("app_start"))
+        assertNull(SecurityTarget.fromKey("theme_import"))
+        SecurityTarget.entries.forEach { assertEquals(it, SecurityTarget.fromKey(it.key)) }
     }
 }

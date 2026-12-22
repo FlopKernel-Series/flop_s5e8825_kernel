@@ -24,6 +24,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.data.network.GithubMirror
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.ui.MainActivity
@@ -156,7 +157,7 @@ class DownloadService : Service() {
             var pendingUri: Uri? = null
             var displayName = fileName
             try {
-                val call = ksuApp.okhttpClient.newCall(Request.Builder().url(url).apply {
+                val call = ksuApp.okhttpClient.newCall(Request.Builder().url(GithubMirror.mirrorOrOriginal(url)).apply {
                     cookie?.takeIf { it.isNotEmpty() }?.let { addHeader("Cookie", it) }
                     userAgent?.takeIf { it.isNotEmpty() }?.let { addHeader("User-Agent", it) }
                 }.build())

@@ -117,6 +117,12 @@ Read [Bootloop Rescue](/en/guide/rescue-bootloop/) and make sure you know how to
 
 Ordinary users should prefer "Select a file and patch" or "Download a file and patch". When root is already present and the device is GKI, "Direct install" can be used to upgrade.
 
+::: tip The image is already on your computer?
+
+A `boot` / `init_boot` extracted from a firmware package can be patched in the browser and flashed straight away, without pushing it to the device first: [Online Patching](/en/guide/online/).
+
+:::
+
 ## Select a File and Patch
 
 For a first install, or for handling a boot image extracted from a complete firmware package by hand.

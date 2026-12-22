@@ -36,7 +36,7 @@ impl FakeKernel {
     fn new(mode: Mode) -> Self {
         Self {
             mode,
-            version: "23",
+            version: "24",
             state: RefCell::new(FakeState {
                 rules: Vec::new(),
                 uids: Vec::new(),
@@ -739,10 +739,15 @@ fn probe_reports_absent_outdated_and_ready() {
     let (refused, _kernel) = driver(Mode::ListingRefused);
     assert_eq!(refused.probe().state, DriverState::Outdated);
 
+    let legacy = driver_versioned(Mode::Ready, "23");
+    let probe = legacy.probe();
+    assert!(probe.ready());
+    assert_eq!(probe.version.as_deref(), Some("23"));
+
     let (ready, _kernel) = driver(Mode::Ready);
     let probe = ready.probe();
     assert!(probe.ready());
-    assert_eq!(probe.version.as_deref(), Some("23"));
+    assert_eq!(probe.version.as_deref(), Some("24"));
     assert!(ensure_usable(&probe).is_ok());
 }
 

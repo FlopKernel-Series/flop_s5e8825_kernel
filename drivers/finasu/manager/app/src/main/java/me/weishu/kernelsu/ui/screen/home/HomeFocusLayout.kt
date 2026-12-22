@@ -1,18 +1,23 @@
 package me.weishu.kernelsu.ui.screen.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.SdStorage
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,13 +25,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import me.weishu.kernelsu.ui.util.useFullFeaturedLayout
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.HomeMetrics
 import me.weishu.kernelsu.ui.component.SurfaceOptionsDialog
+import me.weishu.kernelsu.ui.component.material.LocalWallpaperSupportingColor
+import me.weishu.kernelsu.ui.theme.FolkType
 import me.weishu.kernelsu.wallpaper.surface.SurfaceConfig
 import me.weishu.kernelsu.wallpaper.surface.SurfaceId
 import me.weishu.kernelsu.wallpaper.surface.SurfaceRegistry
@@ -252,32 +262,103 @@ private fun FocusDeviceTile(
         onLongClick = onLongClick,
         surfaceId = surfaceId,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StatusCircle(
-                value = device?.batteryTemperatureC?.let { "${it.roundToInt()}°C" } ?: DEFAULT_METRIC,
-                label = stringResource(R.string.home_metric_battery_temperature),
-                progress = device?.batteryTemperatureC?.let { (it / BATTERY_TEMPERATURE_MAX_C).coerceIn(0f, 1f) },
-                color = MaterialTheme.colorScheme.primary,
+        if (isCouiHomeSkin()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DeviceMetricRing(
+                    value = device?.batteryTemperatureC?.let { "${it.roundToInt()}°C" } ?: DEFAULT_METRIC,
+                    label = stringResource(R.string.home_metric_battery_temperature),
+                    progress = device?.batteryTemperatureC?.let { (it / BATTERY_TEMPERATURE_MAX_C).coerceIn(0f, 1f) },
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                DeviceMetricRing(
+                    value = cpuTemperature?.let { "${it.roundToInt()}°C" } ?: DEFAULT_METRIC,
+                    label = stringResource(R.string.home_metric_cpu_temperature),
+                    progress = cpuTemperature?.let { (it / CPU_TEMPERATURE_MAX_C).coerceIn(0f, 1f) },
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                DeviceMetricRing(
+                    value = device?.batteryLevelPercent?.let { "$it%" } ?: DEFAULT_METRIC,
+                    label = stringResource(R.string.home_metric_battery_level),
+                    progress = device?.batteryLevelPercent?.let { it / 100f },
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusCircle(
+                    value = device?.batteryTemperatureC?.let { "${it.roundToInt()}°C" } ?: DEFAULT_METRIC,
+                    label = stringResource(R.string.home_metric_battery_temperature),
+                    progress = device?.batteryTemperatureC?.let { (it / BATTERY_TEMPERATURE_MAX_C).coerceIn(0f, 1f) },
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                StatusCircle(
+                    value = cpuTemperature?.let { "${it.roundToInt()}°C" } ?: DEFAULT_METRIC,
+                    label = stringResource(R.string.home_metric_cpu_temperature),
+                    progress = cpuTemperature?.let { (it / CPU_TEMPERATURE_MAX_C).coerceIn(0f, 1f) },
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                StatusCircle(
+                    value = device?.batteryLevelPercent?.let { "$it%" } ?: DEFAULT_METRIC,
+                    label = stringResource(R.string.home_metric_battery_level),
+                    progress = device?.batteryLevelPercent?.let { it / 100f },
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+        }
+    }
+}
+
+/** One device metric as a COUI ring: the value in a rounded arc, its name underneath. */
+@Composable
+private fun DeviceMetricRing(
+    value: String,
+    label: String,
+    progress: Float?,
+    color: Color,
+) {
+    val fraction = (progress ?: 0f).coerceIn(0f, 1f)
+    val overColor = LocalHomeTileCardContentColor.current
+    val supportingColor = overColor?.copy(alpha = 0.8f)
+        ?: LocalWallpaperSupportingColor.current
+        ?: MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(80.dp)) {
+            CircularProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxSize(),
+                color = color,
+                trackColor = color.copy(alpha = 0.15f),
+                strokeWidth = 6.dp,
+                strokeCap = StrokeCap.Round,
             )
-            StatusCircle(
-                value = cpuTemperature?.let { "${it.roundToInt()}°C" } ?: DEFAULT_METRIC,
-                label = stringResource(R.string.home_metric_cpu_temperature),
-                progress = cpuTemperature?.let { (it / CPU_TEMPERATURE_MAX_C).coerceIn(0f, 1f) },
-                color = MaterialTheme.colorScheme.secondary,
-            )
-            StatusCircle(
-                value = device?.batteryLevelPercent?.let { "$it%" } ?: DEFAULT_METRIC,
-                label = stringResource(R.string.home_metric_battery_level),
-                progress = device?.batteryLevelPercent?.let { it / 100f },
-                color = MaterialTheme.colorScheme.tertiary,
+            Text(
+                text = value,
+                style = FolkType.Title,
+                color = overColor ?: MaterialTheme.colorScheme.onSurface,
             )
         }
+        Text(
+            text = label,
+            style = FolkType.Caption,
+            color = supportingColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

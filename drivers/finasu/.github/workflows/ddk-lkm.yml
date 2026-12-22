@@ -10,7 +10,7 @@ on:
       ddk_release:
         description: 'DDK release version'
         required: false
-        default: '20260828'
+        default: '20261202'
         type: string
       expected_size2:
         description: 'Second expected signature size (for PR builds)'
@@ -124,7 +124,10 @@ jobs:
         unset ARCH
         unset CROSS_COMPILE
         export ARCH=x86_64
+        # Generation-split KMIs (e.g. android17-6.18-kg6) select the ddk image;
+        # inside it the source tree is named after the plain KMI.
         kmi=${{ inputs.kmi }}
+        kmi=${kmi%-kg*}
         pushd /opt/ddk/src/$kmi
         export KDIR=/opt/ddk/kdir-x64/$kmi
 
@@ -195,8 +198,12 @@ jobs:
         echo "=== Building x64 NoMount for KMI: ${{ inputs.kmi }} ==="
         # The x64 KDIR is prepared by the step above; the arm64 KDIR comes from
         # the DDK image, so only this branch has to pass one in.
+        # The prepared kdir is named after the plain KMI; only the artifact keeps
+        # the generation suffix.
+        kmi=${{ inputs.kmi }}
+        kmi=${kmi%-kg*}
         NOMOUNT_ARCH=x86_64 \
-        KDIR="/opt/ddk/kdir-x64/${{ inputs.kmi }}" \
+        KDIR="/opt/ddk/kdir-x64/$kmi" \
         NOMOUNT_OUT="/github/workspace/out/x86_64/${{ inputs.kmi }}_nomount.ko" \
           sh "$GITHUB_WORKSPACE/userspace/nomount/build-lkm.sh"
         echo "Size: $(du -h "/github/workspace/out/x86_64/${{ inputs.kmi }}_nomount.ko" | cut -f1)"

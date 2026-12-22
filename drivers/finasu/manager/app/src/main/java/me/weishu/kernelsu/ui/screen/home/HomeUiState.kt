@@ -80,6 +80,7 @@ data class HomeUiState(
     val zygiskProvider: String? = null,
     /** The provider that really mounted modules this boot; a null provider hides the row. */
     val mount: HomeMount = HomeMount(),
+    val checkPatchUpdate: Boolean = true,
 ) {
     val isSELinuxPermissive: Boolean
         get() = systemInfo.selinuxStatus == "Permissive"
@@ -88,7 +89,7 @@ data class HomeUiState(
         get() = ksuVersion != null && lkmMode == false
 
     val showLkmUpdate: Boolean
-        get() = isManager &&
+        get() = checkPatchUpdate && isManager &&
                 lkmMode == true &&
                 !isLateLoadMode &&
                 isLkmBundled &&

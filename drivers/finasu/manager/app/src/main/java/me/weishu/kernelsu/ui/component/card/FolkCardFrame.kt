@@ -27,7 +27,7 @@ import coil.request.ImageRequest
 import me.weishu.kernelsu.modulebanner.ModuleBannerConfig
 import me.weishu.kernelsu.ui.component.material.FolkWallpaperSurface
 import me.weishu.kernelsu.ui.component.material.folkPressScale
-import me.weishu.kernelsu.ui.component.module.LocalInsideSplicedGroup
+import me.weishu.kernelsu.ui.component.module.LocalSplicedGroupShape
 import me.weishu.kernelsu.ui.navigation3.navOrigin
 import me.weishu.kernelsu.ui.screen.module.ModuleBannerVisual
 import me.weishu.kernelsu.ui.theme.ContinuousCornerShape
@@ -67,8 +67,7 @@ fun FolkCardFrame(
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "cardCorner",
     )
-    val cardShape = ContinuousCornerShape(cardCorner)
-    val insideSplicedGroup = LocalInsideSplicedGroup.current
+    val cardShape = LocalSplicedGroupShape.current ?: ContinuousCornerShape(cardCorner)
 
     val isWallpaperMode = LocalFolkWallpaperTokens.current != null
     val navOriginColor = LocalFolkWallpaperTokens.current?.group?.fill
@@ -142,19 +141,14 @@ fun FolkCardFrame(
         }
     }
 
-    if (insideSplicedGroup) {
-        // The group already draws the surface; a second one would double the corner and the tint.
-        Box(modifier = modifier.then(clickModifier)) { framed() }
-    } else {
-        FolkWallpaperSurface(
-            role = WallpaperSurfaceRole.Group,
-            modifier = modifier.clip(cardShape).then(clickModifier),
-            shape = cardShape,
-            minimumAlpha = opacity,
-            fallbackColor = MaterialTheme.colorScheme.surfaceBright,
-        ) {
-            framed()
-        }
+    FolkWallpaperSurface(
+        role = WallpaperSurfaceRole.Group,
+        modifier = modifier.clip(cardShape).then(clickModifier),
+        shape = cardShape,
+        minimumAlpha = opacity,
+        fallbackColor = MaterialTheme.colorScheme.surfaceBright,
+    ) {
+        framed()
     }
 }
 

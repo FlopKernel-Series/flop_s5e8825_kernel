@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.FontDownload
-import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -38,7 +37,6 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.PhonelinkLock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Policy
@@ -47,6 +45,7 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material.icons.filled.Translate
@@ -73,9 +72,11 @@ import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.Pin
 import androidx.compose.material.icons.rounded.RoundedCorner
 import androidx.compose.material.icons.automirrored.rounded.LabelOff
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.SwipeLeft
 import androidx.compose.material.icons.rounded.SwipeUp
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -87,9 +88,12 @@ import androidx.compose.ui.platform.LocalResources
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.HomeLayoutStyle
 import me.weishu.kernelsu.data.model.SupportLinksStyle
+import me.weishu.kernelsu.data.model.UiSkin
 import me.weishu.kernelsu.data.security.SecurityTarget
 import me.weishu.kernelsu.media.VisualMediaConfig
 import me.weishu.kernelsu.modulebanner.ModuleBannerConfig
+import me.weishu.kernelsu.ui.component.bottombar.NavMode
+import me.weishu.kernelsu.ui.component.bottombar.NavModeConfig
 import me.weishu.kernelsu.ui.component.settings.SettingsCategory
 import me.weishu.kernelsu.ui.navigation3.Route
 import me.weishu.kernelsu.ui.screen.settings.SettingsUiState
@@ -217,11 +221,29 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
     )
     add(
         SettingsCategory.GENERAL.row(
+            id = "general.check_patch_update",
+            titleRes = R.string.settings_check_patch_update,
+            summaryRes = R.string.settings_check_patch_update_summary,
+            icon = Icons.Filled.SystemUpdateAlt,
+            aliases = listOf("patch", "lkm", "kernel", "补丁", "更新"),
+        )
+    )
+    add(
+        SettingsCategory.GENERAL.row(
             id = "general.check_module_update",
             titleRes = R.string.settings_module_check_update,
             summaryRes = R.string.settings_check_update_summary,
             icon = Icons.Filled.SystemUpdateAlt,
             aliases = listOf("update", "module", "repo"),
+        )
+    )
+    add(
+        SettingsCategory.GENERAL.row(
+            id = "general.github_mirror",
+            titleRes = R.string.settings_github_mirror,
+            summaryRes = R.string.settings_github_mirror_summary,
+            icon = Icons.Filled.Speed,
+            aliases = listOf("github", "mirror", "proxy", "download", "slow"),
         )
     )
     add(
@@ -267,12 +289,11 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
         )
     )
     add(
-        SettingsCategory.APPEARANCE.page(
+        SettingsCategory.APPEARANCE.row(
             id = "appearance.font",
             titleRes = R.string.font_title,
             summaryRes = R.string.settings_font_summary,
             icon = Icons.Filled.FontDownload,
-            route = Route.Font,
             aliases = listOf("font", "typeface", "typography"),
         )
     )
@@ -337,11 +358,21 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
     )
     add(
         SettingsCategory.APPEARANCE.row(
+            id = "appearance.home_badge",
+            titleRes = R.string.settings_home_badge,
+            summaryRes = R.string.settings_home_badge_summary,
+            icon = Icons.AutoMirrored.Filled.Label,
+            aliases = listOf("badge", "custom", "OKI", "GKI", "LKM", "Built-In"),
+        )
+    )
+    add(
+        SettingsCategory.APPEARANCE.row(
             id = "appearance.layout_variant",
             titleRes = R.string.settings_layout_variant,
             summaryRes = R.string.settings_layout_variant_summary,
             icon = Icons.Rounded.SpaceDashboard,
             aliases = listOf("m3e", "expressive", "large title", "material 3", "traditional", "classic"),
+            available = { it.uiSkin != UiSkin.COUI },
         )
     )
     add(
@@ -523,6 +554,30 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
             summaryRes = R.string.settings_nav_mode_summary,
             icon = Icons.Rounded.SpaceDashboard,
             aliases = listOf("navigation", "bar", "rail", "bottom", "floating"),
+            available = { it.uiSkin != UiSkin.COUI },
+        )
+    )
+    add(
+        SettingsCategory.BEHAVIOR.row(
+            id = "behavior.page_swipe",
+            titleRes = R.string.settings_swipe_switch_pages,
+            summaryRes = R.string.settings_swipe_switch_pages_summary,
+            icon = Icons.Rounded.SwipeLeft,
+            aliases = listOf("navigation", "swipe", "page", "gesture", "horizontal"),
+        )
+    )
+    add(
+        SettingsCategory.BEHAVIOR.row(
+            id = "behavior.nav_hide_labels",
+            titleRes = R.string.settings_nav_hide_labels,
+            summaryRes = R.string.settings_nav_hide_labels_summary,
+            icon = Icons.AutoMirrored.Rounded.LabelOff,
+            aliases = listOf("navigation", "label", "title", "hide", "icon"),
+            available = {
+                it.uiSkin == UiSkin.COUI ||
+                    NavModeConfig.mode == NavMode.Auto ||
+                    NavModeConfig.mode == NavMode.Bottom
+            },
         )
     )
     add(
@@ -558,6 +613,7 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
             titleRes = R.string.settings_floating_bar_style,
             icon = Icons.Rounded.Style,
             aliases = listOf("floating", "bar", "style", "drawer"),
+            available = { it.uiSkin != UiSkin.COUI },
             requiresFloatingBar = true,
         )
     )
@@ -568,6 +624,7 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
             summaryRes = R.string.settings_floating_bar_glass_summary,
             icon = Icons.Rounded.BlurOn,
             aliases = listOf("floating", "glass", "blur", "translucent"),
+            available = { it.uiSkin != UiSkin.COUI },
             requiresFloatingBar = true,
         )
     )
@@ -577,6 +634,7 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
             titleRes = R.string.settings_navbar_glass_blur_strength,
             icon = Icons.Rounded.BlurCircular,
             aliases = listOf("glass", "blur", "strength"),
+            available = { it.uiSkin != UiSkin.COUI },
             requiresFloatingGlass = true,
         )
     )
@@ -586,6 +644,7 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
             titleRes = R.string.settings_navbar_glass_transparency,
             icon = Icons.Rounded.Opacity,
             aliases = listOf("glass", "transparency", "alpha"),
+            available = { it.uiSkin != UiSkin.COUI },
             requiresFloatingGlass = true,
         )
     )
@@ -595,6 +654,7 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
             titleRes = R.string.settings_navbar_glass_highlight_strength,
             icon = Icons.Rounded.Brightness7,
             aliases = listOf("glass", "highlight", "brightness"),
+            available = { it.uiSkin != UiSkin.COUI },
             requiresFloatingGlass = true,
         )
     )
@@ -605,6 +665,7 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
             summaryRes = R.string.settings_navbar_glass_specular_summary,
             icon = Icons.Rounded.FlashOn,
             aliases = listOf("glass", "specular", "shine"),
+            available = { it.uiSkin != UiSkin.COUI },
             requiresFloatingGlass = true,
         )
     )
@@ -615,6 +676,7 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
             summaryRes = R.string.settings_navbar_glass_inner_glow_summary,
             icon = Icons.Rounded.WbTwilight,
             aliases = listOf("glass", "glow", "inner"),
+            available = { it.uiSkin != UiSkin.COUI },
             requiresFloatingGlass = true,
         )
     )
@@ -625,6 +687,7 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
             summaryRes = R.string.settings_navbar_glass_border_summary,
             icon = Icons.Rounded.BorderOuter,
             aliases = listOf("glass", "border", "outline"),
+            available = { it.uiSkin != UiSkin.COUI },
             requiresFloatingGlass = true,
         )
     )
@@ -634,6 +697,7 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
             titleRes = R.string.settings_floating_bar_compact,
             icon = Icons.Rounded.RoundedCorner,
             aliases = listOf("floating", "compact", "compact bar"),
+            available = { it.uiSkin != UiSkin.COUI },
             requiresFloatingBar = true,
         )
     )
@@ -843,6 +907,7 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
                 "真实挂载",
                 "文件",
             ),
+            available = { it.kernelUmountValue?.let { value -> value != 0L } == true },
         )
     )
     add(
@@ -998,29 +1063,11 @@ val settingsSearchIndex: List<SettingsSearchEntry> = buildList {
     // Authentication
     add(
         SettingsCategory.AUTHENTICATION.row(
-            id = "authentication.default_method",
-            titleRes = R.string.security_default_method,
-            summaryRes = R.string.security_default_method_summary,
+            id = "authentication.biometric",
+            titleRes = R.string.security_biometric_title,
+            summaryRes = R.string.security_biometric_summary,
             icon = Icons.Filled.Fingerprint,
-            aliases = listOf("authentication", "biometric", "fingerprint", "method"),
-        )
-    )
-    add(
-        SettingsCategory.AUTHENTICATION.row(
-            id = "authentication.pin",
-            titleRes = R.string.security_pin_set,
-            summaryRes = R.string.security_pin_configured,
-            icon = Icons.Filled.Password,
-            aliases = listOf("pin", "password", "code", "change pin", "set pin"),
-        )
-    )
-    add(
-        SettingsCategory.AUTHENTICATION.row(
-            id = "authentication.pattern",
-            titleRes = R.string.security_pattern_set,
-            summaryRes = R.string.security_pattern_configured,
-            icon = Icons.Filled.Gesture,
-            aliases = listOf("pattern", "gesture", "change pattern", "set pattern"),
+            aliases = listOf("authentication", "biometric", "fingerprint", "biometrics"),
         )
     )
     SecurityTarget.entries.forEach { target ->

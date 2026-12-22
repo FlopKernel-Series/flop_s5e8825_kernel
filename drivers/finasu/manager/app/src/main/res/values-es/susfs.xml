@@ -33,6 +33,10 @@
     <string name="susfs_uname">Suplantar uname</string>
     <string name="susfs_cmdline">Suplantar cmdline / bootconfig</string>
     <string name="susfs_add_rule">Añadir regla</string>
+    <string name="susfs_app_path_add">Añadir rutas de apps</string>
+    <string name="susfs_app_path_hint">Ocultar los directorios de datos externos</string>
+    <string name="susfs_app_path_selected">%1$d apps seleccionadas</string>
+    <string name="susfs_app_path_scope">Añade las rutas /sdcard y /data/media dentro de Android/data para cada app seleccionada.</string>
     <string name="susfs_batch_add">Agregar varias reglas</string>
     <string name="susfs_batch_hint">Introduzca una ruta absoluta por línea. Los archivos se guardan juntos después de que cada línea pasa la validación.</string>
     <string name="susfs_batch_redirect_hint">Ingrese un par de origen -&gt; destino por línea. Cada par utiliza el alcance de redireccionamiento seleccionado.</string>

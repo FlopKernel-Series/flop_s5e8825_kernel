@@ -23,12 +23,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.MorphDigits
 import me.weishu.kernelsu.ui.component.material.LocalWallpaperSupportingColor
+import me.weishu.kernelsu.ui.coui.CouiIconMapping
 import me.weishu.kernelsu.ui.theme.FolkType
 
 /** The axis a host lays the two count cards along. */
@@ -92,13 +95,14 @@ internal fun CountCardPair(
 
     val superuserLabel = stringResource(R.string.superuser)
     val moduleLabel = stringResource(R.string.module)
+    val superuserIcon = if (isCouiHomeSkin()) CouiIconMapping.shieldUser else Icons.Outlined.Person
 
     when (layout) {
         CountCardLayout.Horizontal -> Row(
             modifier = modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(pairSpacing),
         ) {
-            card(Modifier.weight(1f), Icons.Outlined.Person, superuserLabel, superuserCount, onOpenSuperUser)
+            card(Modifier.weight(1f), superuserIcon, superuserLabel, superuserCount, onOpenSuperUser)
             card(Modifier.weight(1f), Icons.Outlined.Extension, moduleLabel, moduleEnabledCount, onOpenModule)
         }
 
@@ -106,8 +110,71 @@ internal fun CountCardPair(
             modifier = modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(pairSpacing),
         ) {
-            card(Modifier.fillMaxWidth().weight(1f), Icons.Outlined.Person, superuserLabel, superuserCount, onOpenSuperUser)
-            card(Modifier.fillMaxWidth().weight(1f), Icons.Outlined.Extension, moduleLabel, moduleEnabledCount, onOpenModule)
+            if (isCouiHomeSkin()) {
+                CountCardCoui(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    label = superuserLabel,
+                    count = superuserCount,
+                    onClick = onOpenSuperUser,
+                    contentPadding = contentPadding,
+                    available = available,
+                )
+                CountCardCoui(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    label = moduleLabel,
+                    count = moduleEnabledCount,
+                    onClick = onOpenModule,
+                    contentPadding = contentPadding,
+                    available = available,
+                )
+            } else {
+                card(Modifier.fillMaxWidth().weight(1f), superuserIcon, superuserLabel, superuserCount, onOpenSuperUser)
+                card(Modifier.fillMaxWidth().weight(1f), Icons.Outlined.Extension, moduleLabel, moduleEnabledCount, onOpenModule)
+            }
+        }
+    }
+}
+
+/** The COUI count tile: a name over a number, without the Material leading icon. */
+@Composable
+private fun CountCardCoui(
+    modifier: Modifier,
+    label: String,
+    count: Int,
+    onClick: () -> Unit,
+    contentPadding: PaddingValues,
+    available: Boolean,
+) {
+    val supportingColor = LocalWallpaperSupportingColor.current
+    HomeCard(
+        modifier = modifier,
+        onClick = if (available) onClick else ({}),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Column {
+                Text(
+                    text = label,
+                    style = FolkType.Summary.copy(fontWeight = FontWeight.Medium),
+                    color = supportingColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                MorphDigits(
+                    value = count.toString(),
+                    style = FolkType.Title.copy(
+                        fontSize = 26.sp,
+                        lineHeight = 32.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }

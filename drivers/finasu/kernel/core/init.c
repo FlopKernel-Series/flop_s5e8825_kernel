@@ -21,6 +21,7 @@
 #include "manager/dynamic_manager.h"
 #include "manager/manager_observer.h"
 #include "manager/throne_tracker.h"
+#include "hook/syscall_event_bridge.h"
 #include "hook/syscall_hook_manager.h"
 #include "hook/setuid_hook.h"
 #include "feature/sucompat.h"
@@ -216,6 +217,7 @@ int __init kernelsu_init(void)
         ksu_allowlist_init();
         ksu_load_allow_list();
 
+        ksu_stop_ksud_execve_hook();
 #ifdef CONFIG_KSU_HOOK_SUSFS_INLINE
         ksu_setuid_hook_init();
         ksu_sucompat_init();

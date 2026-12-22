@@ -7,14 +7,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.itos.coui.icons.CouiIcons
 import kotlin.math.roundToInt
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.HomeMetrics
@@ -65,6 +69,7 @@ internal fun StatsHomeContent(
             ) {
                 StatsStatusSection(state, actions, superuserCount, moduleEnabledCount)
                 StatsMonitorTile(metrics = metrics)
+                SupportLinks(onOpenUrl = actions.onOpenUrl)
             }
             Column(
                 modifier = Modifier.weight(1f),
@@ -79,7 +84,7 @@ internal fun StatsHomeContent(
                     state = state,
                     onSusfs = actions.onSusfs,
                     title = stringResource(R.string.home_tile_system),
-                    icon = Icons.Outlined.Info,
+                    icon = if (isCouiHomeSkin()) CouiIcons.Filled.Info else Icons.Outlined.Info,
                 )
             }
         }
@@ -98,7 +103,33 @@ internal fun StatsHomeContent(
             state = state,
             onSusfs = actions.onSusfs,
             title = stringResource(R.string.home_tile_system),
-            icon = Icons.Outlined.Info,
+            icon = if (isCouiHomeSkin()) CouiIcons.Filled.Info else Icons.Outlined.Info,
+        )
+    }
+}
+
+/** One metric that has no track to fill: its name against the left, its value against the right. */
+@Composable
+private fun StatValueRow(label: String, value: String) {
+    val supportingColor = LocalHomeTileCardContentColor.current?.copy(alpha = 0.8f)
+        ?: LocalWallpaperSupportingColor.current
+        ?: MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = FolkType.Summary,
+            color = supportingColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            style = FolkType.Summary,
+            color = LocalHomeTileCardContentColor.current ?: MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -128,21 +159,32 @@ private fun StatsMonitorTile(
 
     HomeTileCard(
         title = stringResource(R.string.home_tile_monitor),
-        icon = Icons.Outlined.Speed,
+        icon = if (isCouiHomeSkin()) CouiIcons.Filled.GridSliders else Icons.Outlined.Speed,
         modifier = modifier.fillMaxWidth(),
     ) {
-        WaveChart(
-            label = stringResource(R.string.home_metric_cpu_temperature),
-            value = cpuTemperature?.let { "${it.roundToInt()}°C" } ?: DEFAULT_METRIC,
-            samples = history.cpuTemperature,
-            color = MaterialTheme.colorScheme.secondary,
-        )
-        WaveChart(
-            label = stringResource(R.string.home_metric_storage_ram),
-            value = storage?.ramUsedFraction?.let { "${(it * 100f).roundToInt()}%" } ?: DEFAULT_METRIC,
-            samples = history.memoryUsage,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        if (isCouiHomeSkin()) {
+            StatValueRow(
+                label = stringResource(R.string.home_metric_cpu_temperature),
+                value = cpuTemperature?.let { "${it.roundToInt()}°C" } ?: DEFAULT_METRIC,
+            )
+            StatValueRow(
+                label = stringResource(R.string.home_metric_storage_ram),
+                value = storage?.ramUsedFraction?.let { "${(it * 100f).roundToInt()}%" } ?: DEFAULT_METRIC,
+            )
+        } else {
+            WaveChart(
+                label = stringResource(R.string.home_metric_cpu_temperature),
+                value = cpuTemperature?.let { "${it.roundToInt()}°C" } ?: DEFAULT_METRIC,
+                samples = history.cpuTemperature,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            WaveChart(
+                label = stringResource(R.string.home_metric_storage_ram),
+                value = storage?.ramUsedFraction?.let { "${(it * 100f).roundToInt()}%" } ?: DEFAULT_METRIC,
+                samples = history.memoryUsage,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         if (clusters.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.home_metric_cpu_frequency),
@@ -211,30 +253,83 @@ private fun StatsModuleTile(
 
     HomeTileCard(
         title = stringResource(R.string.home_tile_stats),
-        icon = Icons.Outlined.PieChart,
+        icon = if (isCouiHomeSkin()) CouiIcons.Filled.Grid else Icons.Outlined.PieChart,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ModulePieChart(
-                slices = slices,
-                centerLabel = (superuserCount + moduleEnabledCount + pluginEnabledCount).toString(),
-                modifier = Modifier.size(140.dp),
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        if (isCouiHomeSkin()) {
+            val total = (superuserCount + moduleEnabledCount + pluginEnabledCount).coerceAtLeast(0)
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                StatsCountRow(label = moduleLabel, count = moduleEnabledCount, total = total, color = colors.primary)
+                StatsCountRow(label = superuserLabel, count = superuserCount, total = total, color = colors.tertiary)
+                StatsCountRow(label = pluginLabel, count = pluginEnabledCount, total = total, color = colors.secondary)
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                ChartLegend(label = moduleLabel, count = moduleEnabledCount, color = colors.primary)
-                ChartLegend(label = superuserLabel, count = superuserCount, color = colors.tertiary)
-                ChartLegend(label = pluginLabel, count = pluginEnabledCount, color = colors.secondary)
+                ModulePieChart(
+                    slices = slices,
+                    centerLabel = (superuserCount + moduleEnabledCount + pluginEnabledCount).toString(),
+                    modifier = Modifier.size(140.dp),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ChartLegend(label = moduleLabel, count = moduleEnabledCount, color = colors.primary)
+                    ChartLegend(label = superuserLabel, count = superuserCount, color = colors.tertiary)
+                    ChartLegend(label = pluginLabel, count = pluginEnabledCount, color = colors.secondary)
+                }
             }
         }
+    }
+}
+
+/** One count as a COUI row: its name over a capsule share bar, the figure against the right edge. */
+@Composable
+private fun StatsCountRow(
+    label: String,
+    count: Int,
+    total: Int,
+    color: Color,
+) {
+    val supportingColor = LocalHomeTileCardContentColor.current?.copy(alpha = 0.8f)
+        ?: LocalWallpaperSupportingColor.current
+        ?: MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = FolkType.Summary,
+                color = supportingColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            MorphDigits(
+                value = count.toString(),
+                style = FolkType.Title,
+                color = LocalHomeTileCardContentColor.current ?: MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        LinearProgressIndicator(
+            progress = { if (total > 0) (count.toFloat() / total).coerceIn(0f, 1f) else 0f },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(50)),
+            color = color,
+            trackColor = color.copy(alpha = 0.15f),
+            drawStopIndicator = {},
+        )
     }
 }
 
