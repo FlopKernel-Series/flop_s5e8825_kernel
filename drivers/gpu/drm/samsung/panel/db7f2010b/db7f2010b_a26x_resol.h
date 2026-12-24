@@ -20,6 +20,7 @@
 
 enum {
 	DB7F2010B_A26X_DISPLAY_MODE_1080x2340_120HS,
+	DB7F2010B_A26X_DISPLAY_MODE_1080x2340_60HS_120HS_TE_HW_SKIP_1,
 	DB7F2010B_A26X_DISPLAY_MODE_1080x2340_60HS,
 	MAX_DB7F2010B_A26X_DISPLAY_MODE,
 };
@@ -29,6 +30,12 @@ struct panel_vrr db7f2010b_a26x_default_panel_vrr[] = {
 		.fps = 120,
 		.te_sw_skip_count = 0,
 		.te_hw_skip_count = 0,
+		.mode = VRR_HS_MODE,
+	},
+	[DB7F2010B_VRR_60HS_120HS_TE_HW_SKIP_1] = {
+		.fps = 120,
+		.te_sw_skip_count = 0,
+		.te_hw_skip_count = 1,
 		.mode = VRR_HS_MODE,
 	},
 	[DB7F2010B_VRR_60HS] = {
@@ -41,6 +48,7 @@ struct panel_vrr db7f2010b_a26x_default_panel_vrr[] = {
 
 static struct panel_vrr *db7f2010b_a26x_default_vrrtbl[] = {
 	&db7f2010b_a26x_default_panel_vrr[DB7F2010B_VRR_120HS],
+	&db7f2010b_a26x_default_panel_vrr[DB7F2010B_VRR_60HS_120HS_TE_HW_SKIP_1],
 	&db7f2010b_a26x_default_panel_vrr[DB7F2010B_VRR_60HS],
 };
 
@@ -68,6 +76,11 @@ static struct common_panel_display_mode db7f2010b_a26x_display_mode[] = {
 		.resol = &db7f2010b_a26x_default_resol[DB7F2010B_RESOL_1080x2340],
 		.vrr = &db7f2010b_a26x_default_panel_vrr[DB7F2010B_VRR_120HS],
 	},
+	[DB7F2010B_A26X_DISPLAY_MODE_1080x2340_60HS_120HS_TE_HW_SKIP_1] = {
+		.name = PANEL_DISPLAY_MODE_1080x2340_60HS_120HS_TE_HW_SKIP_1,
+		.resol = &db7f2010b_a26x_default_resol[DB7F2010B_RESOL_1080x2340],
+		.vrr = &db7f2010b_a26x_default_panel_vrr[DB7F2010B_VRR_60HS_120HS_TE_HW_SKIP_1],
+	},
 	[DB7F2010B_A26X_DISPLAY_MODE_1080x2340_60HS] = {
 		.name = PANEL_DISPLAY_MODE_1080x2340_60HS,
 		.resol = &db7f2010b_a26x_default_resol[DB7F2010B_RESOL_1080x2340],
@@ -77,6 +90,7 @@ static struct common_panel_display_mode db7f2010b_a26x_display_mode[] = {
 
 static struct common_panel_display_mode *db7f2010b_a26x_display_mode_array[] = {
 	[DB7F2010B_A26X_DISPLAY_MODE_1080x2340_120HS] = &db7f2010b_a26x_display_mode[DB7F2010B_A26X_DISPLAY_MODE_1080x2340_120HS],
+	[DB7F2010B_A26X_DISPLAY_MODE_1080x2340_60HS_120HS_TE_HW_SKIP_1] = &db7f2010b_a26x_display_mode[DB7F2010B_A26X_DISPLAY_MODE_1080x2340_60HS_120HS_TE_HW_SKIP_1],
 	[DB7F2010B_A26X_DISPLAY_MODE_1080x2340_60HS] = &db7f2010b_a26x_display_mode[DB7F2010B_A26X_DISPLAY_MODE_1080x2340_60HS],
 };
 

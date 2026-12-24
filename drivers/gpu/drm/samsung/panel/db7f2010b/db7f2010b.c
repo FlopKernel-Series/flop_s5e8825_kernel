@@ -639,6 +639,7 @@ static int db7f2010b_vrr_property_update(struct panel_property *prop)
 
 static struct panel_prop_enum_item db7f2010b_vrr_enum_items[MAX_DB7F2010B_VRR] = {
 	__PANEL_PROPERTY_ENUM_ITEM_INITIALIZER(DB7F2010B_VRR_120HS),
+	__PANEL_PROPERTY_ENUM_ITEM_INITIALIZER(DB7F2010B_VRR_60HS_120HS_TE_HW_SKIP_1),
 	__PANEL_PROPERTY_ENUM_ITEM_INITIALIZER(DB7F2010B_VRR_60HS),
 };
 
